@@ -1,2 +1,51 @@
 # Mythical-AI-1.2
 Mythical AI is Infosoft's flagship artificial intelligence platform, built for powerful reasoning, coding, creativity, and everyday tasks. With a growing family of specialised models, Mythical AI gives you the right intelligence for whatever you're building.
+
+## Connect to roblox studio 
+
+To connect Mythical AI to roblox studio, you need to install Mythical AI:
+> go to: Plugins -> CLI -> Add Custom Command.
+> Take language: Myth32
+> run the following command:
+> ``` roblox-/mcp/mcp.bat ```
+> Create inside the Custom command a dir
+> name the dir: Roblox
+> check connections
+> Done
+
+## Connect multiple models
+
+Our flagship Model does not include **any token or credits system**. The AI models(like Xire or Freyku or Mythical itself), are opensource models made by Infosoft's AI Technology* Neurasoft. To find and use multi-chat, connect Xire and Freyku to a Roblox folder:
+
+Steps to connect multi-chat:
+
+> Go to ``` Models ```
+> after that, go to Usage -> Multi-chat
+> Enable Multi-chat
+> A error showing: ``` Usages will exeed normal amount, click i agree to continue, lags and delays will be much more common ```
+> Agree the error
+> after that, check connections
+> if false, then go to Mythical Terminal
+> run: ``` connect./mul-chat.bat ```
+> you should see: Connected or not connected
+> if not, then restart your computer, and try again
+
+if you need the modular version, run this in the terminal:
+
+``` start./mul-chat ${models-/model_name, model_name} ```
+
+## Connect Freyku to other MCPs
+
+Mythical is made for roblox devs, for connecting roblox studio, but to connect on other mcps, you need to change mcp app to all:
+
+> Add a Model
+> find the model what you use(eg. Freyku or Xire)
+> Press settings on the Model
+> and enable: ``` allow all MCP Apps ```
+> after that go to mcp
+> and connect the app
+> check the connection
+
+## Rights:
+
+All Models are powered by Claud
