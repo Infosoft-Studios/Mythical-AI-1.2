@@ -4,6 +4,8 @@ Mythical AI is Infosoft's flagship artificial intelligence platform, built for p
 ## Connect to roblox studio 
 
 To connect Mythical AI to roblox studio, you need to install Mythical AI:
+Before you install Mythical AI, install Mythical AI Command MCP CLI to run the commands
+
 > go to: Plugins -> CLI -> Add Custom Command.
 > Take language: Myth32
 > run the following command:
@@ -45,6 +47,15 @@ Mythical is made for roblox devs, for connecting roblox studio, but to connect o
 > after that go to mcp
 > and connect the app
 > check the connection
+
+## Connect Claude to Mythical
+
+Inorder to have a mult-ai-chat, open Mythical AI Command MCP CLI, and run the following commands:
+
+``` system.-/mcp ${allow-all}* bat ```
+
+and a option should appear saying: Run Command CLI, and press enter
+Thats it!
 
 ## Rights:
 
