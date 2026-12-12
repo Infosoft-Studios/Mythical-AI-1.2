@@ -1,0 +1,212 @@
+name: Build Mythical AI
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Mythical AI for Windows
+    runs-on: windows-latest
+
+    steps:
+      # ============================================================
+      # CHECKOUT
+      # ============================================================
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+
+      # ============================================================
+      # MSVC
+      # ============================================================
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+
+      # ============================================================
+      # DIRECTORIES
+      # ============================================================
+
+      - name: Create build directories
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "build/MythicalAI"
+          New-Item -ItemType Directory -Force -Path "release"
+
+
+      # ============================================================
+      # BUILD GLOBAL BRIDGE
+      # ============================================================
+
+      - name: Compile Mythical Bridge
+        shell: cmd
+        run: >
+          cl /std:c++17 /EHsc /O2
+          mythicalbrg.cpp
+          /Fe:build\MythicalAI\mythicalbrg.exe
+
+
+      # ============================================================
+      # BUILD MAIN APPLICATION
+      # ============================================================
+
+      - name: Compile Mythical AI
+        shell: cmd
+        run: >
+          cl /std:c++17 /EHsc /O2
+          MythicalAI.cpp
+          shell32.lib
+          /Fe:build\MythicalAI\MythicalAI.exe
+          /link
+          /SUBSYSTEM:WINDOWS
+          /ENTRY:mainCRTStartup
+
+
+      # ============================================================
+      # COPY INTERFACE
+      # ============================================================
+
+      - name: Copy interface
+        shell: pwsh
+        run: |
+          if (Test-Path "interface") {
+            Copy-Item "interface" "build/MythicalAI/interface" -Recurse
+          }
+
+
+      # ============================================================
+      # COPY MODELS
+      # ============================================================
+
+      - name: Copy models
+        shell: pwsh
+        run: |
+          if (Test-Path "models") {
+            Copy-Item "models" "build/MythicalAI/models" -Recurse
+          }
+
+
+      # ============================================================
+      # COPY MCP
+      # ============================================================
+
+      - name: Copy MCP files
+        shell: pwsh
+        run: |
+          if (Test-Path "mcp") {
+            Copy-Item "mcp" "build/MythicalAI/mcp" -Recurse
+          }
+
+          if (Test-Path "roblox") {
+            Copy-Item "roblox" "build/MythicalAI/roblox" -Recurse
+          }
+
+
+      # ============================================================
+      # COPY DOCUMENTATION
+      # ============================================================
+
+      - name: Copy documentation
+        shell: pwsh
+        run: |
+          if (Test-Path "README.md") {
+            Copy-Item "README.md" "build/MythicalAI/README.md"
+          }
+
+          if (Test-Path "LICENSE") {
+            Copy-Item "LICENSE" "build/MythicalAI/LICENSE"
+          }
+
+
+      # ============================================================
+      # SHOW BUILD
+      # Useful for debugging missing files
+      # ============================================================
+
+      - name: Show build contents
+        shell: pwsh
+        run: |
+          Get-ChildItem "build/MythicalAI" -Recurse
+
+
+      # ============================================================
+      # INSTALL INNO SETUP
+      # ============================================================
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+
+
+      # ============================================================
+      # BUILD INSTALLER
+      # ============================================================
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+
+          if (-not (Test-Path $iscc)) {
+              throw "Inno Setup compiler was not found at: $iscc"
+          }
+
+          if (-not (Test-Path "installer.iss")) {
+              throw "installer.iss does not exist in the repository root."
+          }
+
+          & $iscc "installer.iss"
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Inno Setup failed with exit code $LASTEXITCODE"
+          }
+
+
+      # ============================================================
+      # VERIFY OUTPUT
+      # ============================================================
+
+      - name: Verify installer
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "release/MythicalAI-Setup.exe")) {
+              throw "MythicalAI-Setup.exe was not generated."
+          }
+
+          Write-Host "Mythical AI installer successfully built."
+
+
+      # ============================================================
+      # PORTABLE VERSION
+      # ============================================================
+
+      - name: Upload portable Mythical AI
+        uses: actions/upload-artifact@v4
+        with:
+          name: MythicalAI-Windows-Portable
+          path: build/MythicalAI
+          if-no-files-found: error
+
+
+      # ============================================================
+      # INSTALLER
+      # ============================================================
+
+      - name: Upload Mythical AI installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MythicalAI-Windows-Installer
+          path: release/MythicalAI-Setup.exe
+          if-no-files-found: error
