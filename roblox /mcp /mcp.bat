@@ -1,72 +1,175 @@
 @echo off
-setlocal EnableExtensions
+setlocal EnableExtensions EnableDelayedExpansion
+
+title Mythical AI - Roblox MCP Watchdog
 
 rem ============================================================
-rem Mythical AI - Roblox Studio MCP Launcher
+rem Mythical AI
+rem Roblox Studio MCP Watchdog
+rem
+rem Checks the Roblox Studio process every 3 minutes.
+rem Starts Roblox's official MCP launcher when Studio is present.
 rem ============================================================
 
-title Mythical AI - Roblox MCP
 
-rem Locate Roblox's official MCP launcher.
+rem ============================================================
+rem CONFIG
+rem ============================================================
+
+set "CHECK_INTERVAL=180"
+
 set "ROBLOX_MCP=%LOCALAPPDATA%\Roblox\mcp.bat"
 
-rem ------------------------------------------------------------
-rem Check whether Roblox MCP exists
-rem ------------------------------------------------------------
+set "STUDIO_PROCESS=RobloxStudioBeta.exe"
+
+set "MCP_STARTED=0"
+
+
+rem ============================================================
+rem HEADER
+rem ============================================================
+
+cls
+
+echo ============================================================
+echo                    MYTHICAL AI
+echo ============================================================
+echo.
+echo Roblox Studio MCP Watchdog
+echo.
+echo Check interval: 3 minutes
+echo.
+
+
+rem ============================================================
+rem CHECK ROBLOX MCP INSTALLATION
+rem ============================================================
 
 if not exist "%ROBLOX_MCP%" (
+
+    echo [MCP] ERROR
     echo.
-    echo [MYTHICAL MCP] ERROR
+    echo Roblox Studio MCP launcher was not found.
     echo.
-    echo Roblox Studio MCP could not be found.
-    echo.
-    echo Expected:
+    echo Expected location:
     echo %ROBLOX_MCP%
     echo.
-    echo Make sure Roblox Studio is installed and updated.
-    echo Also make sure Studio MCP is enabled.
+    echo Update Roblox Studio and make sure the Studio MCP
+    echo functionality is available.
     echo.
+
     pause
+
     exit /b 1
 )
 
-rem ------------------------------------------------------------
-rem Start connection
-rem ------------------------------------------------------------
 
-echo.
-echo ================================================
-echo                 MYTHICAL AI
-echo ================================================
-echo.
-echo Roblox Studio MCP
-echo.
-echo [MYTHICAL MCP] Roblox MCP launcher found.
-echo [MYTHICAL MCP] Starting MCP bridge...
+echo [MCP] Roblox MCP launcher found.
+echo [MCP] %ROBLOX_MCP%
 echo.
 
-rem IMPORTANT:
-rem Use CALL because we're launching another .bat file.
-rem Without CALL, control would not return here normally.
 
-call "%ROBLOX_MCP%"
+rem ============================================================
+rem WATCH LOOP
+rem ============================================================
 
-set "MCP_EXIT=%ERRORLEVEL%"
+:WATCH
+
 
 rem ------------------------------------------------------------
-rem Handle MCP shutdown / failure
+rem CHECK ROBLOX STUDIO PROCESS
 rem ------------------------------------------------------------
 
-if not "%MCP_EXIT%"=="0" (
-    echo.
-    echo [MYTHICAL MCP] Connection closed with an error.
-    echo [MYTHICAL MCP] Exit code: %MCP_EXIT%
-    echo.
-    exit /b %MCP_EXIT%
+tasklist /FI "IMAGENAME eq %STUDIO_PROCESS%" 2>NUL ^
+    | find /I "%STUDIO_PROCESS%" >NUL
+
+
+if errorlevel 1 (
+
+    rem --------------------------------------------------------
+    rem STUDIO NOT RUNNING
+    rem --------------------------------------------------------
+
+    echo [%TIME%] [STUDIO] No active Roblox Studio session found.
+
+
+    if "!MCP_STARTED!"=="1" (
+
+        echo [%TIME%] [MCP] Studio session disappeared.
+        echo [%TIME%] [MCP] Waiting for Studio to return.
+
+        set "MCP_STARTED=0"
+
+    )
+
+
+    goto WAIT_INTERVAL
 )
 
+
+rem ============================================================
+rem STUDIO FOUND
+rem ============================================================
+
+echo [%TIME%] [STUDIO] Roblox Studio session detected.
+
+
+rem ============================================================
+rem START MCP IF NEEDED
+rem ============================================================
+
+if "!MCP_STARTED!"=="0" (
+
+    echo [%TIME%] [MCP] Starting Roblox Studio MCP...
+    echo.
+
+
+    rem --------------------------------------------------------
+    rem IMPORTANT:
+    rem
+    rem The official Roblox Studio MCP speaks over stdio.
+    rem Therefore we launch it as its own process here.
+    rem --------------------------------------------------------
+
+    start "Mythical Roblox MCP" ^
+        cmd.exe /c ^
+        ""%ROBLOX_MCP%""
+
+
+    if errorlevel 1 (
+
+        echo [%TIME%] [MCP] Failed to launch Roblox MCP.
+
+        set "MCP_STARTED=0"
+
+    ) else (
+
+        echo [%TIME%] [MCP] MCP launcher started.
+        echo [%TIME%] [MCP] Waiting for Studio/client handshake.
+
+        set "MCP_STARTED=1"
+
+    )
+
+) else (
+
+    echo [%TIME%] [MCP] MCP launcher was already started by Mythical.
+
+)
+
+
+rem ============================================================
+rem WAIT
+rem ============================================================
+
+:WAIT_INTERVAL
+
 echo.
-echo [MYTHICAL MCP] Roblox MCP session ended normally.
+echo [%TIME%] [WATCHDOG] Rechecking Studio in 3 minutes...
 echo.
 
-exit /b 0
+
+timeout /t %CHECK_INTERVAL% /nobreak >NUL
+
+
+goto WATCH
