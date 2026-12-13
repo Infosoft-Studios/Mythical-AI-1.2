@@ -1,23 +1,21 @@
 <Project Sdk="WixToolset.Sdk/8.0.0">
 
   <PropertyGroup>
-    <!-- Mythical AI Windows Installer -->
+
+    <!-- Mythical AI -->
     <OutputType>Package</OutputType>
 
-    <!-- Generated installer name -->
-    <OutputName>MythicalAI-1.2</OutputName>
-
-    <!-- Mythical AI currently targets 64-bit Windows -->
+    <!-- Windows x64 -->
     <Platform>x64</Platform>
+
+    <!-- Final MSI name -->
+    <OutputName>MythicalAI-1.2</OutputName>
 
     <!-- Release build -->
     <Configuration Condition="'$(Configuration)' == ''">
       Release
     </Configuration>
 
-    <!-- Keep generated WiX build files separate -->
-    <BaseOutputPath>..\release\</BaseOutputPath>
-    <BaseIntermediateOutputPath>..\build\wix\</BaseIntermediateOutputPath>
   </PropertyGroup>
 
 </Project>
