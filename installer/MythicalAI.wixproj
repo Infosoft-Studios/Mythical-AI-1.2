@@ -1,7 +1,6 @@
 <Project Sdk="WixToolset.Sdk/7.0.1">
 
   <PropertyGroup>
-
     <OutputType>Package</OutputType>
 
     <AcceptEula>wix7</AcceptEula>
@@ -12,12 +11,9 @@
       Release
     </Configuration>
 
-    <!-- Put the MSI somewhere predictable -->
     <OutputPath>$(MSBuildProjectDirectory)\..\release\</OutputPath>
 
-    <!-- MSI filename -->
     <OutputName>MythicalAI-1.2</OutputName>
-
   </PropertyGroup>
 
 </Project>
