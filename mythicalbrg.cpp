@@ -4,27 +4,27 @@
 //
 // Mythical AI 1.2
 //
-// Routing:
+// Primary:
 //
-// Freyku
-//   -> Claude Fable 5.2
-//   -> fallback.exe on failure
-//
-// Xire
-//   -> Claude Opus 5.5
-//   -> fallback.exe on failure
+// Freyku -> Claude Fable 5.2
+// Xire   -> Claude Opus 5.5
 //
 // Fallback:
-//   -> Claude Haiku 5.5
-//   -> Big Pickle
 //
-// HTTP:
-//   http://127.0.0.1:17841
+// Primary unavailable
+//      |
+//      v
+// mythicalfallback.exe
+//      |
+//      +-> Claude Haiku 5.5
+//      |
+//      +-> Big Pickle
 //
-// Endpoints:
-//   GET  /
-//   GET  /status
-//   POST /message
+// Speed optimisation:
+//
+// If Claude reports a billing/auth/provider failure during this Mythical
+// session, subsequent requests skip the known-broken primary Claude route
+// and go directly to the fallback system.
 //
 // ============================================================================
 
@@ -43,6 +43,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -83,7 +84,7 @@ namespace MythicalConfig
 
 
 // ============================================================================
-// RESULTS
+// PROCESS RESULT
 // ============================================================================
 
 struct ProcessResult
@@ -99,6 +100,10 @@ struct ProcessResult
     }
 };
 
+
+// ============================================================================
+// ROUTING RESULT
+// ============================================================================
 
 struct RoutingResult
 {
@@ -117,7 +122,48 @@ struct RoutingResult
 
 
 // ============================================================================
-// STRINGS
+// GLOBAL PROVIDER STATE
+// ============================================================================
+
+class ProviderState
+{
+private:
+
+    std::atomic<bool> claudeUnavailable{
+        false
+    };
+
+
+public:
+
+    bool shouldSkipClaude() const
+    {
+        return claudeUnavailable.load();
+    }
+
+
+    void markClaudeUnavailable()
+    {
+        claudeUnavailable.store(
+            true
+        );
+    }
+
+
+    void resetClaude()
+    {
+        claudeUnavailable.store(
+            false
+        );
+    }
+};
+
+
+ProviderState gProviderState;
+
+
+// ============================================================================
+// STRING HELPERS
 // ============================================================================
 
 std::string trim(
@@ -171,6 +217,64 @@ std::string lower(
 
 
 // ============================================================================
+// DETECT A PROVIDER-LEVEL CLAUDE FAILURE
+// ============================================================================
+
+bool isClaudeProviderFailure(
+    const std::string& output
+)
+{
+    const std::string value =
+        lower(
+            output
+        );
+
+
+    return
+
+        value.find(
+            "credit balance is too low"
+        )
+        != std::string::npos
+
+        ||
+
+        value.find(
+            "authentication"
+        )
+        != std::string::npos
+
+        ||
+
+        value.find(
+            "not authenticated"
+        )
+        != std::string::npos
+
+        ||
+
+        value.find(
+            "unauthorized"
+        )
+        != std::string::npos
+
+        ||
+
+        value.find(
+            "model unavailable"
+        )
+        != std::string::npos
+
+        ||
+
+        value.find(
+            "model not available"
+        )
+        != std::string::npos;
+}
+
+
+// ============================================================================
 // PATHS
 // ============================================================================
 
@@ -213,10 +317,15 @@ fs::path executableDirectory()
 fs::path interfacePath()
 {
     return
+
         executableDirectory()
+
         /
+
         "interface"
+
         /
+
         "interface.html";
 }
 
@@ -224,8 +333,11 @@ fs::path interfacePath()
 fs::path fallbackPath()
 {
     return
+
         executableDirectory()
+
         /
+
         MythicalConfig::FALLBACK_EXE;
 }
 
@@ -248,7 +360,9 @@ std::string readFile(
 
     std::ostringstream output;
 
-    output << file.rdbuf();
+
+    output
+        << file.rdbuf();
 
 
     return output.str();
@@ -278,35 +392,56 @@ std::string jsonEscape(
         switch (character)
         {
             case '"':
-                output << "\\\"";
+                output
+                    << "\\\"";
+
                 break;
+
 
             case '\\':
-                output << "\\\\";
+                output
+                    << "\\\\";
+
                 break;
+
 
             case '\b':
-                output << "\\b";
+                output
+                    << "\\b";
+
                 break;
+
 
             case '\f':
-                output << "\\f";
+                output
+                    << "\\f";
+
                 break;
+
 
             case '\n':
-                output << "\\n";
+                output
+                    << "\\n";
+
                 break;
+
 
             case '\r':
-                output << "\\r";
+                output
+                    << "\\r";
+
                 break;
+
 
             case '\t':
-                output << "\\t";
+                output
+                    << "\\t";
+
                 break;
 
-            default:
 
+            default:
+            {
                 if (character < 0x20)
                 {
                     output
@@ -334,7 +469,9 @@ std::string jsonEscape(
                         );
                 }
 
+
                 break;
+            }
         }
     }
 
@@ -342,6 +479,10 @@ std::string jsonEscape(
     return output.str();
 }
 
+
+// ============================================================================
+// GET JSON STRING
+// ============================================================================
 
 std::string jsonString(
     const std::string& json,
@@ -369,7 +510,8 @@ std::string jsonString(
     position =
         json.find(
             ':',
-            position + marker.size()
+            position
+            + marker.size()
         );
 
 
@@ -397,6 +539,7 @@ std::string jsonString(
 
     std::string value;
 
+
     bool escaped =
         false;
 
@@ -415,38 +558,44 @@ std::string jsonString(
                     value += '"';
                     break;
 
+
                 case '\\':
                     value += '\\';
                     break;
+
 
                 case '/':
                     value += '/';
                     break;
 
+
                 case 'b':
                     value += '\b';
                     break;
+
 
                 case 'f':
                     value += '\f';
                     break;
 
+
                 case 'n':
                     value += '\n';
                     break;
+
 
                 case 'r':
                     value += '\r';
                     break;
 
+
                 case 't':
                     value += '\t';
                     break;
 
-                default:
-                    value +=
-                        character;
 
+                default:
+                    value += character;
                     break;
             }
 
@@ -463,6 +612,7 @@ std::string jsonString(
         {
             escaped =
                 true;
+
 
             continue;
         }
@@ -482,6 +632,10 @@ std::string jsonString(
     return {};
 }
 
+
+// ============================================================================
+// GET JSON BOOLEAN
+// ============================================================================
 
 bool jsonBoolean(
     const std::string& json,
@@ -510,7 +664,8 @@ bool jsonBoolean(
     position =
         json.find(
             ':',
-            position + marker.size()
+            position
+            + marker.size()
         );
 
 
@@ -592,6 +747,7 @@ std::string quoteArgument(
         {
             ++slashCount;
 
+
             continue;
         }
 
@@ -646,7 +802,7 @@ std::string quoteArgument(
 
 
 // ============================================================================
-// PROCESS
+// RUN COMMAND
 // ============================================================================
 
 ProcessResult runCommand(
@@ -685,6 +841,7 @@ ProcessResult runCommand(
     {
         result.output =
             "Could not create process pipe.";
+
 
         return result;
     }
@@ -727,7 +884,7 @@ ProcessResult runCommand(
 
 
 // ============================================================================
-// COMMAND EXISTS
+// COMMAND DETECTION
 // ============================================================================
 
 bool commandExists(
@@ -741,9 +898,11 @@ bool commandExists(
 
 
     return
+
         std::system(
             check.c_str()
         )
+
         == 0;
 }
 
@@ -773,9 +932,11 @@ public:
 
 
         return
+
             std::system(
                 "claude auth status >nul 2>nul"
             )
+
             == 0;
     }
 
@@ -794,10 +955,21 @@ public:
             );
 
 
-        return
+        if (
             result == 0
             &&
-            authenticated();
+            authenticated()
+        )
+        {
+            gProviderState
+                .resetClaude();
+
+
+            return true;
+        }
+
+
+        return false;
     }
 
 
@@ -827,6 +999,7 @@ public:
 
         std::string command =
             "claude -p "
+
             + quoteArgument(
                 prompt
             )
@@ -841,7 +1014,9 @@ public:
         if (!effort.empty())
         {
             command +=
+
                 " --effort "
+
                 + quoteArgument(
                     effort
                 );
@@ -865,15 +1040,18 @@ public:
 
     bool installed() const
     {
-        const fs::path path =
+        const fs::path executable =
             fallbackPath();
 
 
         return
-            !path.empty()
+
+            !executable.empty()
+
             &&
+
             fs::exists(
-                path
+                executable
             );
     }
 
@@ -899,6 +1077,7 @@ public:
             result.error =
                 "mythicalfallback.exe is missing.";
 
+
             return result;
         }
 
@@ -907,24 +1086,16 @@ public:
             fallbackPath();
 
 
-        // ================================================================
-        // IMPORTANT WINDOWS PATH FIX
+        // --------------------------------------------------------------------
+        // The additional cmd.exe quoting is required because Mythical normally
+        // lives somewhere containing spaces, e.g.:
         //
-        // The installed path is:
-        //
-        // C:\Program Files\Infosoft\Mythical AI\mythicalfallback.exe
-        //
-        // _popen launches through cmd.exe.
-        //
-        // cmd.exe therefore needs:
-        //
-        // cmd.exe /d /s /c ""C:\Program Files\...\mythicalfallback.exe"
-        //                    "prompt""
-        //
-        // ================================================================
+        // C:\Program Files\Infosoft\Mythical AI\
+        // --------------------------------------------------------------------
 
 
         const std::string innerCommand =
+
             quoteArgument(
                 executable.string()
             )
@@ -937,6 +1108,7 @@ public:
 
 
         const std::string command =
+
             "cmd.exe /d /s /c \""
 
             + innerCommand
@@ -951,16 +1123,12 @@ public:
             );
 
 
-        const bool succeeded =
+        result.success =
             jsonBoolean(
                 process.output,
                 "success",
                 false
             );
-
-
-        result.success =
-            succeeded;
 
 
         result.backend =
@@ -970,7 +1138,7 @@ public:
             );
 
 
-        if (succeeded)
+        if (result.success)
         {
             result.content =
                 jsonString(
@@ -993,7 +1161,7 @@ public:
 
 
                 result.error =
-                    "Fallback succeeded but returned no content.";
+                    "Fallback returned no content.";
             }
 
 
@@ -1011,8 +1179,11 @@ public:
         if (result.error.empty())
         {
             result.error =
+
                 process.output.empty()
+
                     ? "The Mythical fallback system failed."
+
                     : process.output;
         }
 
@@ -1023,7 +1194,7 @@ public:
 
 
 // ============================================================================
-// ROUTER
+// MYTHICAL ROUTER
 // ============================================================================
 
 class MythicalRouter
@@ -1035,7 +1206,7 @@ private:
     FallbackConnector fallback;
 
 
-    std::string createPrompt(
+    std::string buildPrompt(
         const std::string& model,
         const std::string& message
     ) const
@@ -1043,22 +1214,26 @@ private:
         if (model == "freyku")
         {
             return
+
                 "You are Freyku, part of the "
                 "Mythical AI family created by Infosoft. "
                 "Be precise, practical and strong at reasoning, "
                 "software engineering, Roblox development, "
                 "game development and debugging.\n\n"
                 "User message:\n"
+
                 + message;
         }
 
 
         return
+
             "You are Xire, part of the "
             "Mythical AI family created by Infosoft. "
             "Focus on deep reasoning, complex programming, "
             "debugging, architecture and technical work.\n\n"
             "User message:\n"
+
             + message;
     }
 
@@ -1078,10 +1253,15 @@ public:
             requestedModel;
 
 
-        if (trim(message).empty())
+        if (
+            trim(
+                message
+            ).empty()
+        )
         {
             result.error =
                 "Message cannot be empty.";
+
 
             return result;
         }
@@ -1120,6 +1300,7 @@ public:
         {
             result.error =
                 "Unknown Mythical model: "
+
                 + requestedModel;
 
 
@@ -1128,14 +1309,33 @@ public:
 
 
         const std::string prompt =
-            createPrompt(
+            buildPrompt(
                 requestedModel,
                 message
             );
 
 
         // ====================================================================
-        // PRIMARY
+        // FAST FALLBACK MODE
+        //
+        // If Claude already produced a provider-level failure during this
+        // Mythical session, don't waste another model request.
+        // ====================================================================
+
+        if (
+            gProviderState
+                .shouldSkipClaude()
+        )
+        {
+            return fallback.generate(
+                requestedModel,
+                prompt
+            );
+        }
+
+
+        // ====================================================================
+        // PRIMARY CLAUDE MODEL
         // ====================================================================
 
         const ProcessResult primary =
@@ -1169,7 +1369,22 @@ public:
 
 
         // ====================================================================
-        // FALLBACK
+        // DETECT PERSISTENT PROVIDER PROBLEM
+        // ====================================================================
+
+        if (
+            isClaudeProviderFailure(
+                primary.output
+            )
+        )
+        {
+            gProviderState
+                .markClaudeUnavailable();
+        }
+
+
+        // ====================================================================
+        // FALLBACK ENGINE
         // ====================================================================
 
         RoutingResult fallbackResult =
@@ -1186,6 +1401,7 @@ public:
 
 
         result.error =
+
             "The primary model failed:\n"
 
             + primary.output
@@ -1219,6 +1435,14 @@ public:
     }
 
 
+    bool fastFallbackEnabled() const
+    {
+        return
+            gProviderState
+                .shouldSkipClaude();
+    }
+
+
     bool login() const
     {
         return claude.login();
@@ -1227,10 +1451,10 @@ public:
 
 
 // ============================================================================
-// HTTP
+// HTTP RESPONSE
 // ============================================================================
 
-std::string createHttpResponse(
+std::string httpResponse(
     int status,
     const std::string& statusText,
     const std::string& body,
@@ -1282,27 +1506,35 @@ std::string createHttpResponse(
 }
 
 
+// ============================================================================
+// SEND ALL
+// ============================================================================
+
 bool sendAll(
     SOCKET socket,
-    const std::string& data
+    const std::string& value
 )
 {
-    std::size_t total =
+    std::size_t sentTotal =
         0;
 
 
-    while (total < data.size())
+    while (
+        sentTotal
+        <
+        value.size()
+    )
     {
         const int sent =
             send(
                 socket,
 
-                data.data()
-                + total,
+                value.data()
+                + sentTotal,
 
                 static_cast<int>(
-                    data.size()
-                    - total
+                    value.size()
+                    - sentTotal
                 ),
 
                 0
@@ -1319,7 +1551,7 @@ bool sendAll(
         }
 
 
-        total +=
+        sentTotal +=
             static_cast<std::size_t>(
                 sent
             );
@@ -1330,7 +1562,11 @@ bool sendAll(
 }
 
 
-std::size_t contentLength(
+// ============================================================================
+// CONTENT LENGTH
+// ============================================================================
+
+std::size_t getContentLength(
     const std::string& headers
 )
 {
@@ -1350,7 +1586,11 @@ std::size_t contentLength(
         );
 
 
-    if (position == std::string::npos)
+    if (
+        position
+        ==
+        std::string::npos
+    )
     {
         return 0;
     }
@@ -1371,20 +1611,31 @@ std::size_t contentLength(
     try
     {
         return
+
             static_cast<std::size_t>(
+
                 std::stoull(
+
                     trim(
+
                         headers.substr(
+
                             start,
 
-                            end ==
+                            end
+                            ==
                             std::string::npos
 
                                 ? std::string::npos
+
                                 : end - start
+
                         )
+
                     )
+
                 )
+
             );
     }
 
@@ -1437,17 +1688,17 @@ private:
         int status,
         const std::string& statusText,
         const std::string& body,
-        const std::string& contentType
+        const std::string& type
     )
     {
         sendAll(
             client,
 
-            createHttpResponse(
+            httpResponse(
                 status,
                 statusText,
                 body,
-                contentType
+                type
             )
         );
     }
@@ -1481,11 +1732,16 @@ private:
             buffer{};
 
 
+        // --------------------------------------------------------------------
+        // READ HTTP HEADERS
+        // --------------------------------------------------------------------
+
         while (
             request.find(
                 "\r\n\r\n"
             )
-            == std::string::npos
+            ==
+            std::string::npos
         )
         {
             const int received =
@@ -1508,6 +1764,7 @@ private:
                     client
                 );
 
+
                 return;
             }
 
@@ -1526,11 +1783,8 @@ private:
             {
                 sendJson(
                     client,
-
                     413,
-
                     "Payload Too Large",
-
                     R"({"error":"Request too large."})"
                 );
 
@@ -1564,16 +1818,20 @@ private:
             );
 
 
-        const std::size_t requiredLength =
-            contentLength(
+        const std::size_t requiredBody =
+            getContentLength(
                 headers
             );
 
 
+        // --------------------------------------------------------------------
+        // READ HTTP BODY
+        // --------------------------------------------------------------------
+
         while (
             body.size()
             <
-            requiredLength
+            requiredBody
         )
         {
             const int received =
@@ -1596,6 +1854,7 @@ private:
                     client
                 );
 
+
                 return;
             }
 
@@ -1606,6 +1865,10 @@ private:
             );
         }
 
+
+        // --------------------------------------------------------------------
+        // REQUEST LINE
+        // --------------------------------------------------------------------
 
         const std::size_t lineEnd =
             headers.find(
@@ -1640,7 +1903,11 @@ private:
             );
 
 
-        if (query != std::string::npos)
+        if (
+            query
+            !=
+            std::string::npos
+        )
         {
             path =
                 path.substr(
@@ -1654,7 +1921,11 @@ private:
         // OPTIONS
         // ====================================================================
 
-        if (method == "OPTIONS")
+        if (
+            method
+            ==
+            "OPTIONS"
+        )
         {
             sendResponse(
                 client,
@@ -1675,7 +1946,7 @@ private:
 
 
         // ====================================================================
-        // INTERFACE
+        // GET /
         // ====================================================================
 
         if (
@@ -1698,13 +1969,9 @@ private:
             {
                 sendResponse(
                     client,
-
                     500,
-
                     "Internal Server Error",
-
                     "Mythical interface could not be loaded.",
-
                     "text/plain; charset=utf-8"
                 );
             }
@@ -1713,13 +1980,9 @@ private:
             {
                 sendResponse(
                     client,
-
                     200,
-
                     "OK",
-
                     html,
-
                     "text/html; charset=utf-8"
                 );
             }
@@ -1735,7 +1998,7 @@ private:
 
 
         // ====================================================================
-        // STATUS
+        // GET /status
         // ====================================================================
 
         if (
@@ -1744,7 +2007,7 @@ private:
             path == "/status"
         )
         {
-            const std::string data =
+            const std::string body =
 
                 std::string("{")
 
@@ -1778,6 +2041,14 @@ private:
                 )
                 + ","
 
+                + "\"fastFallback\":"
+                + (
+                    router.fastFallbackEnabled()
+                        ? "true"
+                        : "false"
+                )
+                + ","
+
                 + "\"freykuModel\":\""
                 + MythicalConfig::FREYKU_MODEL
                 + "\","
@@ -1793,7 +2064,7 @@ private:
                 client,
                 200,
                 "OK",
-                data
+                body
             );
 
 
@@ -1807,7 +2078,7 @@ private:
 
 
         // ====================================================================
-        // MESSAGE
+        // POST /message
         // ====================================================================
 
         if (
@@ -1823,7 +2094,7 @@ private:
                 );
 
 
-            const std::string effort =
+            const std::string selectedEffort =
                 jsonString(
                     body,
                     "effort"
@@ -1847,11 +2118,8 @@ private:
             {
                 sendJson(
                     client,
-
                     400,
-
                     "Bad Request",
-
                     R"({"error":"model and message are required."})"
                 );
 
@@ -1868,14 +2136,14 @@ private:
             const RoutingResult result =
                 router.generate(
                     selectedModel,
-                    effort,
+                    selectedEffort,
                     message
                 );
 
 
             if (!result.success)
             {
-                const std::string data =
+                const std::string json =
 
                     "{\"error\":\""
 
@@ -1890,7 +2158,7 @@ private:
                     client,
                     503,
                     "Service Unavailable",
-                    data
+                    json
                 );
 
 
@@ -1903,7 +2171,7 @@ private:
             }
 
 
-            const std::string data =
+            const std::string json =
 
                 "{\"content\":\""
 
@@ -1941,7 +2209,7 @@ private:
                 client,
                 200,
                 "OK",
-                data
+                json
             );
 
 
@@ -1960,11 +2228,8 @@ private:
 
         sendJson(
             client,
-
             404,
-
             "Not Found",
-
             R"({"error":"Endpoint not found."})"
         );
 
@@ -2008,9 +2273,14 @@ public:
             );
 
 
-        if (server == INVALID_SOCKET)
+        if (
+            server
+            ==
+            INVALID_SOCKET
+        )
         {
             WSACleanup();
+
 
             return false;
         }
@@ -2089,7 +2359,8 @@ public:
                     address
                 )
             )
-            == SOCKET_ERROR
+            ==
+            SOCKET_ERROR
         )
         {
             closesocket(
@@ -2113,7 +2384,8 @@ public:
                 server,
                 SOMAXCONN
             )
-            == SOCKET_ERROR
+            ==
+            SOCKET_ERROR
         )
         {
             closesocket(
@@ -2155,7 +2427,11 @@ public:
                 );
 
 
-            if (client == INVALID_SOCKET)
+            if (
+                client
+                ==
+                INVALID_SOCKET
+            )
             {
                 break;
             }
@@ -2185,7 +2461,11 @@ public:
             false;
 
 
-        if (server != INVALID_SOCKET)
+        if (
+            server
+            !=
+            INVALID_SOCKET
+        )
         {
             shutdown(
                 server,
@@ -2217,6 +2497,7 @@ void printStatus(
 )
 {
     std::cout
+
         << "\nMythical AI "
         << MythicalConfig::VERSION
         << "\n\n"
@@ -2237,11 +2518,19 @@ void printStatus(
         )
         << "\n"
 
-        << "Fallback: "
+        << "Fallback executable: "
         << (
             router.fallbackInstalled()
                 ? "installed"
                 : "missing"
+        )
+        << "\n"
+
+        << "Fast fallback: "
+        << (
+            router.fastFallbackEnabled()
+                ? "enabled"
+                : "disabled"
         )
         << "\n"
 
@@ -2256,7 +2545,7 @@ void printStatus(
 
 
 // ============================================================================
-// TERMINAL
+// INTERACTIVE CONSOLE
 // ============================================================================
 
 int interactiveMode()
@@ -2265,6 +2554,7 @@ int interactiveMode()
 
 
     std::cout
+
         << "Mythical AI Global Connector "
         << MythicalConfig::VERSION
         << "\n\n"
@@ -2287,10 +2577,12 @@ int interactiveMode()
         std::string input;
 
 
-        if (!std::getline(
-            std::cin,
-            input
-        ))
+        if (
+            !std::getline(
+                std::cin,
+                input
+            )
+        )
         {
             break;
         }
@@ -2343,8 +2635,11 @@ int interactiveMode()
 
 
             return
+
                 server.start()
+
                     ? 0
+
                     : 1;
         }
 
@@ -2448,7 +2743,7 @@ int interactiveMode()
 
 
 // ============================================================================
-// DIRECT
+// DIRECT COMMAND
 // ============================================================================
 
 int directCommand(
@@ -2478,7 +2773,7 @@ int directCommand(
         if (index > 2)
         {
             message
-                << " ";
+                << ' ';
         }
 
 
@@ -2545,8 +2840,11 @@ int main(
 
 
                 return
+
                     server.start()
+
                         ? 0
+
                         : 1;
             }
 
@@ -2571,8 +2869,11 @@ int main(
 
 
                 return
+
                     router.login()
+
                         ? 0
+
                         : 1;
             }
 
@@ -2583,11 +2884,10 @@ int main(
                 command == "xire"
             )
             {
-                return
-                    directCommand(
-                        argc,
-                        argv
-                    );
+                return directCommand(
+                    argc,
+                    argv
+                );
             }
 
 

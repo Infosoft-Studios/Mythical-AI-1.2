@@ -2,35 +2,42 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+
 <meta
     name="viewport"
     content="width=device-width, initial-scale=1.0"
 >
 
-<title>Mythical AI</title>
+<title>Mythical</title>
 
 <style>
 
 :root {
     color-scheme: dark;
 
-    --bg: #0d0d0e;
-    --sidebar: #111112;
-    --panel: #151516;
-    --panel-hover: #1a1a1c;
-    --selected: #202022;
+    --bg: #0c0c0d;
+    --sidebar: #101011;
+    --surface: #141415;
+    --surface-2: #181819;
+    --surface-3: #1d1d1f;
 
-    --border: #262628;
-    --border-soft: #1d1d1f;
+    --hover: #19191b;
+    --active: #202023;
+
+    --border: #262629;
+    --border-soft: #1c1c1e;
 
     --text: #ededee;
-    --text-secondary: #a0a0a6;
-    --text-muted: #64646a;
+    --text-2: #b0b0b5;
+    --text-3: #74747a;
+    --text-4: #56565c;
 
-    --success: #58ad78;
-    --danger: #d26767;
+    --green: #56ae76;
+    --red: #d26767;
+    --blue: #769ad7;
 
-    --sidebar-width: 252px;
+    --sidebar-width: 244px;
+    --terminal-height: 235px;
 
     font-family:
         Inter,
@@ -53,23 +60,41 @@ body {
     width: 100%;
     height: 100%;
 
-    background: var(--bg);
-    color: var(--text);
+    background:
+        var(--bg);
 
-    overflow: hidden;
+    color:
+        var(--text);
+
+    overflow:
+        hidden;
 }
 
 
 button,
 textarea,
-select,
-input {
+input,
+select {
     font: inherit;
 }
 
 
 button {
     color: inherit;
+}
+
+
+/* ============================================================
+   SCROLLBARS
+============================================================ */
+
+* {
+    scrollbar-width:
+        thin;
+
+    scrollbar-color:
+        #323236
+        transparent;
 }
 
 
@@ -100,18 +125,19 @@ button {
     display: flex;
     flex-direction: column;
 
-    background: var(--sidebar);
+    background:
+        var(--sidebar);
 
     border-right:
         1px solid var(--border-soft);
 }
 
 
-.sidebar-top {
+.sidebar-head {
     padding:
         11px
         9px
-        7px;
+        8px;
 }
 
 
@@ -119,7 +145,7 @@ button {
    BRAND
 ============================================================ */
 
-.brand-row {
+.brand {
     height: 34px;
 
     display: flex;
@@ -132,79 +158,81 @@ button {
         6px;
 
     margin-bottom:
-        9px;
+        10px;
 }
 
 
-.brand-mark {
-    width: 27px;
-    height: 27px;
-
-    flex: 0 0 auto;
-
-    display: grid;
-    place-items: center;
-}
-
-
-.mythical-symbol {
+.brand-symbol {
     width: 25px;
     height: 25px;
 
-    overflow: visible;
+    flex:
+        0 0 auto;
 }
 
 
-.mythical-ring {
-    fill: none;
+.symbol-ring {
+    fill:
+        none;
 
-    stroke: #747478;
+    stroke:
+        #747479;
 
-    stroke-width: 1.2;
+    stroke-width:
+        1.2;
 }
 
 
-.mythical-sun {
-    fill: #e4e4e6;
+.symbol-sun {
+    fill:
+        #e2e2e4;
 
-    stroke: #e4e4e6;
+    stroke:
+        #e2e2e4;
 
-    stroke-width: 1.55;
+    stroke-width:
+        1.45;
 
-    stroke-linecap: round;
+    stroke-linecap:
+        round;
 }
 
 
-.brand-name {
-    font-size: 13px;
+.brand-title {
+    font-size:
+        12px;
 
-    font-weight: 600;
+    font-weight:
+        600;
 
-    letter-spacing: -0.015em;
+    letter-spacing:
+        -.012em;
 }
 
 
 .brand-version {
-    margin-left: auto;
+    margin-left:
+        auto;
 
-    color: #59595f;
+    color:
+        #515157;
 
     font-family:
         Consolas,
-        "SFMono-Regular",
         monospace;
 
-    font-size: 9px;
+    font-size:
+        8px;
 }
 
 
 /* ============================================================
-   NEW THREAD
+   NEW TASK
 ============================================================ */
 
-.new-thread {
+.new-task {
     width: 100%;
-    height: 34px;
+    height: 33px;
 
     display: flex;
     align-items: center;
@@ -213,217 +241,251 @@ button {
 
     padding:
         0
-        10px;
+        9px;
 
     border:
         1px solid var(--border);
 
-    border-radius: 6px;
+    border-radius:
+        6px;
 
-    background: #161617;
+    background:
+        #151516;
 
-    color: #d5d5d8;
+    color:
+        #d0d0d3;
 
-    font-size: 11px;
+    cursor:
+        pointer;
 
-    cursor: pointer;
+    font-size:
+        10px;
 }
 
 
-.new-thread:hover {
-    background: #1b1b1d;
+.new-task:hover {
+    background:
+        #1a1a1c;
 }
 
 
 /* ============================================================
-   SEARCH
+   SIDEBAR NAV
 ============================================================ */
 
-.search-wrap {
+.nav {
     padding:
         4px
-        9px
         7px;
 }
 
 
-.search {
+.nav-button {
     width: 100%;
-    height: 29px;
+    height: 30px;
 
-    border: none;
-    outline: none;
+    display: flex;
+    align-items: center;
+
+    gap: 8px;
+
+    border:
+        none;
+
+    border-radius:
+        5px;
 
     padding:
         0
-        9px;
+        8px;
 
-    border-radius: 5px;
+    background:
+        transparent;
 
-    background: #151516;
+    color:
+        #77777d;
 
-    color: var(--text);
+    font-size:
+        10px;
 
-    font-size: 10px;
+    cursor:
+        pointer;
 }
 
 
-.search::placeholder {
-    color: #5d5d62;
+.nav-button:hover {
+    background:
+        var(--hover);
+
+    color:
+        #b8b8bd;
+}
+
+
+.nav-icon {
+    width:
+        15px;
+
+    text-align:
+        centre;
+
+    font-family:
+        Consolas,
+        monospace;
+
+    color:
+        #68686e;
 }
 
 
 /* ============================================================
-   SIDEBAR THREADS
+   THREADS
 ============================================================ */
 
 .threads {
-    flex: 1;
+    flex:
+        1;
 
-    min-height: 0;
+    min-height:
+        0;
 
-    overflow-y: auto;
+    overflow-y:
+        auto;
 
     padding:
-        0
+        3px
         6px;
 }
 
 
-.section-label {
+.section-title {
     margin:
         10px
         8px
         5px;
 
-    color: #606066;
+    color:
+        #56565c;
 
-    font-size: 9px;
+    font-size:
+        8px;
 
-    font-weight: 600;
+    font-weight:
+        600;
 
-    letter-spacing: .06em;
+    text-transform:
+        uppercase;
 
-    text-transform: uppercase;
+    letter-spacing:
+        .07em;
 }
 
 
 .thread {
-    width: 100%;
-
-    display: block;
+    width:
+        100%;
 
     padding:
         7px
         8px;
 
-    margin-bottom: 1px;
+    border:
+        none;
 
-    border: none;
+    border-radius:
+        5px;
 
-    border-radius: 5px;
+    background:
+        transparent;
 
-    background: transparent;
+    text-align:
+        left;
 
-    text-align: left;
-
-    cursor: pointer;
+    cursor:
+        pointer;
 }
 
 
 .thread:hover {
-    background: var(--panel-hover);
+    background:
+        var(--hover);
 }
 
 
 .thread.active {
-    background: var(--selected);
+    background:
+        var(--active);
 }
 
 
 .thread-name {
-    display: block;
+    display:
+        block;
 
-    color: #d1d1d4;
+    overflow:
+        hidden;
 
-    font-size: 11px;
+    text-overflow:
+        ellipsis;
 
-    white-space: nowrap;
+    white-space:
+        nowrap;
 
-    overflow: hidden;
+    color:
+        #c9c9cc;
 
-    text-overflow: ellipsis;
+    font-size:
+        10px;
 }
 
 
-.thread-meta {
-    display: block;
+.thread-info {
+    display:
+        block;
 
-    margin-top: 3px;
+    margin-top:
+        3px;
 
-    color: #5d5d63;
+    color:
+        #55555b;
 
-    font-size: 9px;
+    font-size:
+        8px;
 }
 
 
 /* ============================================================
-   SIDEBAR FOOTER
+   SIDEBAR FOOT
 ============================================================ */
 
-.sidebar-footer {
-    padding: 7px;
+.sidebar-foot {
+    padding:
+        7px;
 
     border-top:
         1px solid var(--border-soft);
 }
 
 
-.sidebar-action {
-    width: 100%;
-    height: 31px;
-
-    border: none;
-
-    border-radius: 5px;
-
-    background: transparent;
-
-    text-align: left;
-
-    padding:
-        0
-        9px;
-
-    color: #929298;
-
-    font-size: 10px;
-
-    cursor: pointer;
-}
-
-
-.sidebar-action:hover {
-    color: #d6d6d8;
-
-    background: var(--panel-hover);
-}
-
-
 /* ============================================================
-   MAIN
+   WORK AREA
 ============================================================ */
 
-.main {
-    position: relative;
+.work-area {
+    position:
+        relative;
 
-    min-width: 0;
-    min-height: 0;
+    min-width:
+        0;
 
-    display: grid;
+    min-height:
+        0;
+
+    display:
+        grid;
 
     grid-template-rows:
-        46px
+        44px
         minmax(0, 1fr);
 }
 
@@ -433,44 +495,66 @@ button {
 ============================================================ */
 
 .topbar {
-    display: flex;
+    min-width: 0;
 
-    align-items: center;
+    display: flex;
+    align-items: centre;
     justify-content: space-between;
 
     padding:
         0
-        15px;
+        14px;
 
     border-bottom:
         1px solid var(--border-soft);
 }
 
 
-.thread-title {
-    max-width: 500px;
+.top-title {
+    overflow:
+        hidden;
 
-    color: #dcdcdf;
+    text-overflow:
+        ellipsis;
 
-    font-size: 11px;
+    white-space:
+        nowrap;
 
-    font-weight: 500;
+    color:
+        #d5d5d8;
 
-    white-space: nowrap;
+    font-size:
+        10px;
 
-    overflow: hidden;
-
-    text-overflow: ellipsis;
+    font-weight:
+        500;
 }
 
 
-.connector {
-    height: 25px;
+.top-actions {
+    display:
+        flex;
 
-    display: flex;
-    align-items: center;
+    align-items:
+        centre;
 
-    gap: 6px;
+    gap:
+        6px;
+}
+
+
+.top-button {
+    height:
+        25px;
+
+    display:
+        flex;
+
+    align-items:
+        centre;
+
+    gap:
+        6px;
 
     padding:
         0
@@ -479,55 +563,113 @@ button {
     border:
         1px solid var(--border);
 
-    border-radius: 5px;
+    border-radius:
+        5px;
 
-    color: #85858b;
+    background:
+        transparent;
 
-    font-size: 9px;
+    color:
+        #77777d;
+
+    font-size:
+        9px;
+
+    cursor:
+        pointer;
 }
 
 
-.connector-dot {
-    width: 5px;
-    height: 5px;
+.top-button:hover {
+    color:
+        #b9b9be;
 
-    border-radius: 50%;
-
-    background: #65656b;
+    background:
+        var(--surface);
 }
 
 
-.connector.connected
-.connector-dot {
-    background: var(--success);
+.connection-dot {
+    width:
+        5px;
+
+    height:
+        5px;
+
+    border-radius:
+        50%;
+
+    background:
+        #66666c;
 }
 
 
-.connector.error
-.connector-dot {
-    background: var(--danger);
+.connected .connection-dot {
+    background:
+        var(--green);
+}
+
+
+.offline .connection-dot {
+    background:
+        var(--red);
 }
 
 
 /* ============================================================
-   WORKSPACE
+   CENTRAL AREA
 ============================================================ */
 
-.workspace {
-    min-height: 0;
+.central {
+    position:
+        relative;
 
-    overflow-y: auto;
+    min-height:
+        0;
+
+    display:
+        grid;
+
+    grid-template-rows:
+        minmax(0, 1fr)
+        0;
+
+    transition:
+        grid-template-rows .18s ease;
+}
+
+
+.central.terminal-open {
+    grid-template-rows:
+        minmax(0, 1fr)
+        var(--terminal-height);
+}
+
+
+/* ============================================================
+   CHAT AREA
+============================================================ */
+
+.chat-area {
+    position:
+        relative;
+
+    min-height:
+        0;
+
+    overflow-y:
+        auto;
 
     padding:
-        36px
+        34px
         28px
-        185px;
+        175px;
 }
 
 
 .conversation {
     width:
-        min(760px, 100%);
+        min(780px, 100%);
 
     margin:
         0 auto;
@@ -535,76 +677,102 @@ button {
 
 
 /* ============================================================
-   INITIAL STATE
+   EMPTY PAGE
 ============================================================ */
 
 .empty {
-    padding-top: 16vh;
+    padding-top:
+        15vh;
 }
 
 
-.empty-title {
-    margin: 0;
+.empty h1 {
+    margin:
+        0;
 
-    color: #ebebed;
+    font-size:
+        22px;
 
-    font-size: 23px;
+    font-weight:
+        500;
 
-    font-weight: 500;
+    letter-spacing:
+        -.035em;
 
-    letter-spacing: -.035em;
+    color:
+        #e7e7e9;
 }
 
 
-.empty-description {
-    max-width: 500px;
+.empty p {
+    width:
+        min(490px, 100%);
 
-    margin-top: 8px;
+    margin:
+        9px
+        0
+        0;
 
-    color: #818187;
+    color:
+        #77777d;
 
-    font-size: 11px;
+    line-height:
+        1.6;
 
-    line-height: 1.6;
+    font-size:
+        10px;
 }
 
 
-.quick-actions {
-    display: flex;
-    flex-wrap: wrap;
+.suggestions {
+    display:
+        flex;
 
-    gap: 6px;
+    flex-wrap:
+        wrap;
 
-    margin-top: 22px;
+    gap:
+        6px;
+
+    margin-top:
+        21px;
 }
 
 
-.quick-action {
-    height: 28px;
+.suggestion {
+    height:
+        28px;
+
+    border:
+        1px solid var(--border);
+
+    border-radius:
+        5px;
 
     padding:
         0
         9px;
 
-    border:
-        1px solid var(--border);
+    background:
+        transparent;
 
-    border-radius: 5px;
+    color:
+        #77777d;
 
-    background: transparent;
+    font-size:
+        9px;
 
-    color: #85858b;
-
-    font-size: 9px;
-
-    cursor: pointer;
+    cursor:
+        pointer;
 }
 
 
-.quick-action:hover {
-    background: #161617;
+.suggestion:hover {
+    background:
+        var(--surface);
 
-    color: #c7c7ca;
+    color:
+        #b7b7bc;
 }
 
 
@@ -613,63 +781,396 @@ button {
 ============================================================ */
 
 .message {
-    margin-bottom: 28px;
+    margin-bottom:
+        30px;
 }
 
 
-.message-header {
-    display: flex;
-    align-items: center;
+.message-heading {
+    display:
+        flex;
 
-    gap: 7px;
+    align-items:
+        centre;
 
-    margin-bottom: 8px;
+    gap:
+        7px;
 
-    color: #a7a7ac;
+    margin-bottom:
+        9px;
 
-    font-size: 9px;
+    color:
+        #77777d;
 
-    font-weight: 600;
+    font-size:
+        9px;
 }
 
 
-.message.user
-.message-header {
-    color: #66666c;
+.message-model {
+    display:
+        flex;
+
+    align-items:
+        centre;
+
+    gap:
+        5px;
 }
 
 
-.model-indicator {
-    width: 5px;
-    height: 5px;
+.message-model-dot {
+    width:
+        5px;
 
-    border-radius: 1px;
+    height:
+        5px;
 
-    background: #d7d7d9;
+    border-radius:
+        1px;
+
+    background:
+        #d8d8da;
 }
 
 
-.message-body {
-    color: #d0d0d3;
+.backend {
+    color:
+        #55555b;
 
-    font-size: 12px;
+    font-family:
+        Consolas,
+        monospace;
 
-    line-height: 1.7;
-
-    white-space: pre-wrap;
-
-    overflow-wrap: anywhere;
+    font-size:
+        8px;
 }
 
 
-.message.user
-.message-body {
-    color: #98989e;
+.fallback-badge {
+    padding:
+        2px
+        5px;
+
+    border:
+        1px solid #38383c;
+
+    border-radius:
+        4px;
+
+    color:
+        #828288;
+
+    font-size:
+        7px;
+
+    text-transform:
+        uppercase;
+
+    letter-spacing:
+        .05em;
 }
 
 
-.message-error {
-    color: #dc6e6e;
+/* ============================================================
+   MARKDOWN
+============================================================ */
+
+.markdown {
+    color:
+        #ceced1;
+
+    font-size:
+        11.5px;
+
+    line-height:
+        1.72;
+
+    overflow-wrap:
+        anywhere;
+}
+
+
+.markdown > :first-child {
+    margin-top:
+        0;
+}
+
+
+.markdown > :last-child {
+    margin-bottom:
+        0;
+}
+
+
+.markdown p {
+    margin:
+        0
+        0
+        13px;
+}
+
+
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+    margin:
+        24px
+        0
+        10px;
+
+    color:
+        #eeeeef;
+
+    font-weight:
+        600;
+
+    letter-spacing:
+        -.02em;
+}
+
+
+.markdown h1 {
+    font-size:
+        18px;
+}
+
+
+.markdown h2 {
+    font-size:
+        15px;
+}
+
+
+.markdown h3 {
+    font-size:
+        13px;
+}
+
+
+.markdown strong {
+    color:
+        #eeeeef;
+
+    font-weight:
+        600;
+}
+
+
+.markdown em {
+    color:
+        #bcbcc1;
+}
+
+
+.markdown ul,
+.markdown ol {
+    margin:
+        8px
+        0
+        14px;
+
+    padding-left:
+        22px;
+}
+
+
+.markdown li {
+    padding-left:
+        3px;
+
+    margin:
+        4px
+        0;
+}
+
+
+.markdown blockquote {
+    margin:
+        13px
+        0;
+
+    padding:
+        3px
+        0
+        3px
+        12px;
+
+    border-left:
+        2px solid #3c3c40;
+
+    color:
+        #8d8d93;
+}
+
+
+.markdown code {
+    padding:
+        2px
+        5px;
+
+    border:
+        1px solid #29292c;
+
+    border-radius:
+        4px;
+
+    background:
+        #151517;
+
+    color:
+        #d6d6d9;
+
+    font-family:
+        "Cascadia Code",
+        Consolas,
+        monospace;
+
+    font-size:
+        .92em;
+}
+
+
+.code-block {
+    margin:
+        14px
+        0;
+
+    overflow:
+        hidden;
+
+    border:
+        1px solid #29292c;
+
+    border-radius:
+        7px;
+
+    background:
+        #111112;
+}
+
+
+.code-head {
+    height:
+        31px;
+
+    display:
+        flex;
+
+    align-items:
+        centre;
+
+    justify-content:
+        space-between;
+
+    padding:
+        0
+        9px;
+
+    border-bottom:
+        1px solid #242426;
+
+    color:
+        #66666c;
+
+    background:
+        #151516;
+
+    font-family:
+        Consolas,
+        monospace;
+
+    font-size:
+        8px;
+}
+
+
+.copy-code {
+    height:
+        21px;
+
+    border:
+        none;
+
+    border-radius:
+        4px;
+
+    padding:
+        0
+        6px;
+
+    background:
+        transparent;
+
+    color:
+        #69696f;
+
+    font-size:
+        8px;
+
+    cursor:
+        pointer;
+}
+
+
+.copy-code:hover {
+    background:
+        #202022;
+
+    color:
+        #b3b3b8;
+}
+
+
+.code-block pre {
+    margin:
+        0;
+
+    padding:
+        13px;
+
+    overflow-x:
+        auto;
+}
+
+
+.code-block pre code {
+    padding:
+        0;
+
+    border:
+        none;
+
+    background:
+        transparent;
+
+    color:
+        #c9c9cc;
+
+    font-size:
+        10px;
+
+    line-height:
+        1.6;
+}
+
+
+/* ============================================================
+   USER MESSAGE
+============================================================ */
+
+.user-text {
+    color:
+        #98989e;
+
+    font-size:
+        11px;
+
+    line-height:
+        1.6;
+
+    white-space:
+        pre-wrap;
 }
 
 
@@ -678,39 +1179,48 @@ button {
 ============================================================ */
 
 .thinking {
-    display: flex;
-    align-items: center;
+    display:
+        flex;
 
-    gap: 7px;
+    align-items:
+        centre;
 
-    color: #69696f;
+    gap:
+        7px;
 
-    font-size: 10px;
+    color:
+        #606066;
+
+    font-size:
+        9px;
 }
 
 
-.thinking-indicator {
-    width: 5px;
-    height: 5px;
+.thinking-dot {
+    width:
+        5px;
 
-    border-radius: 50%;
+    height:
+        5px;
 
-    background: #929297;
+    border-radius:
+        50%;
+
+    background:
+        #87878d;
 
     animation:
-        thinkingPulse
-        1.3s
-        ease-in-out
-        infinite;
+        pulse 1.2s ease infinite;
 }
 
 
-@keyframes thinkingPulse {
+@keyframes pulse {
 
     0%,
     100% {
         opacity: .2;
     }
+
 
     50% {
         opacity: 1;
@@ -723,16 +1233,21 @@ button {
    COMPOSER
 ============================================================ */
 
-.composer-position {
-    position: absolute;
+.composer-wrap {
+    position:
+        absolute;
 
-    left: 50%;
-    bottom: 20px;
+    left:
+        50%;
 
-    z-index: 20;
+    bottom:
+        19px;
+
+    z-index:
+        20;
 
     width:
-        min(720px, calc(100% - 46px));
+        min(730px, calc(100% - 44px));
 
     transform:
         translateX(-50%);
@@ -740,59 +1255,80 @@ button {
 
 
 .composer {
-    overflow: hidden;
+    overflow:
+        hidden;
 
     border:
         1px solid #303033;
 
-    border-radius: 9px;
+    border-radius:
+        9px;
 
-    background: #171718;
+    background:
+        #171718;
 
     box-shadow:
-        0 14px 45px
-        rgba(0, 0, 0, .3);
+        0 16px 50px
+        rgba(0, 0, 0, .28);
 }
 
 
 .prompt {
-    width: 100%;
+    width:
+        100%;
 
-    min-height: 70px;
-    max-height: 210px;
+    min-height:
+        65px;
 
-    resize: none;
+    max-height:
+        190px;
 
-    border: none;
-    outline: none;
+    resize:
+        none;
+
+    border:
+        none;
+
+    outline:
+        none;
 
     padding:
         13px
         13px
-        8px;
+        7px;
 
-    background: transparent;
+    background:
+        transparent;
 
-    color: #e7e7e9;
+    color:
+        #e5e5e7;
 
-    font-size: 12px;
+    line-height:
+        1.5;
 
-    line-height: 1.5;
+    font-size:
+        11px;
 }
 
 
 .prompt::placeholder {
-    color: #606066;
+    color:
+        #59595f;
 }
 
 
-.composer-footer {
-    min-height: 39px;
+.composer-foot {
+    height:
+        38px;
 
-    display: flex;
+    display:
+        flex;
 
-    align-items: center;
-    justify-content: space-between;
+    align-items:
+        centre;
+
+    justify-content:
+        space-between;
 
     padding:
         0
@@ -800,86 +1336,307 @@ button {
 }
 
 
-.composer-options {
-    display: flex;
-    align-items: center;
+.composer-controls {
+    display:
+        flex;
 
-    gap: 2px;
+    align-items:
+        centre;
+
+    gap:
+        2px;
 }
 
 
-.composer-select {
-    height: 26px;
+.control-select {
+    height:
+        25px;
 
-    border: none;
-    outline: none;
+    border:
+        none;
 
-    border-radius: 5px;
+    outline:
+        none;
+
+    border-radius:
+        5px;
 
     padding:
         0
         7px;
 
-    background: transparent;
+    background:
+        transparent;
 
-    color: #88888e;
+    color:
+        #7e7e84;
 
-    font-size: 9px;
+    font-size:
+        9px;
 
-    cursor: pointer;
+    cursor:
+        pointer;
 }
 
 
-.composer-select:hover {
-    color: #c8c8cb;
+.control-select:hover {
+    background:
+        #212123;
 
-    background: #212123;
+    color:
+        #b9b9be;
 }
 
 
-.composer-select option {
-    color: #dddddf;
+.control-select option {
+    background:
+        #19191a;
 
-    background: #19191b;
+    color:
+        #d6d6d8;
 }
 
 
 .send {
-    width: 28px;
-    height: 28px;
+    width:
+        27px;
 
-    display: grid;
-    place-items: center;
+    height:
+        27px;
 
-    border: none;
+    display:
+        grid;
 
-    border-radius: 6px;
+    place-items:
+        centre;
 
-    background: #eaeaec;
+    border:
+        none;
 
-    color: #111112;
+    border-radius:
+        6px;
 
-    font-size: 14px;
+    background:
+        #e9e9eb;
 
-    cursor: pointer;
+    color:
+        #111112;
+
+    cursor:
+        pointer;
 }
 
 
 .send:disabled {
-    opacity: .22;
+    opacity:
+        .2;
 
-    cursor: default;
+    cursor:
+        default;
 }
 
 
-.runtime-status {
-    margin-top: 6px;
+.runtime {
+    margin-top:
+        6px;
 
-    padding-left: 2px;
+    color:
+        #54545a;
 
-    color: #5c5c62;
+    font-size:
+        8px;
+}
 
-    font-size: 9px;
+
+/* ============================================================
+   TERMINAL
+============================================================ */
+
+.terminal-panel {
+    min-height:
+        0;
+
+    overflow:
+        hidden;
+
+    border-top:
+        1px solid var(--border);
+
+    background:
+        #0d0d0e;
+}
+
+
+.terminal-head {
+    height:
+        32px;
+
+    display:
+        flex;
+
+    align-items:
+        centre;
+
+    justify-content:
+        space-between;
+
+    padding:
+        0
+        10px;
+
+    background:
+        #111112;
+
+    border-bottom:
+        1px solid var(--border-soft);
+}
+
+
+.terminal-left {
+    display:
+        flex;
+
+    align-items:
+        centre;
+
+    gap:
+        8px;
+
+    color:
+        #88888e;
+
+    font-size:
+        9px;
+}
+
+
+.terminal-shell {
+    height:
+        23px;
+
+    border:
+        none;
+
+    outline:
+        none;
+
+    border-radius:
+        4px;
+
+    padding:
+        0
+        6px;
+
+    background:
+        transparent;
+
+    color:
+        #737379;
+
+    font-size:
+        8px;
+}
+
+
+.terminal-close {
+    border:
+        none;
+
+    background:
+        transparent;
+
+    color:
+        #66666c;
+
+    cursor:
+        pointer;
+}
+
+
+.terminal-body {
+    height:
+        calc(100% - 32px);
+
+    overflow-y:
+        auto;
+
+    padding:
+        10px
+        12px;
+
+    font-family:
+        "Cascadia Code",
+        Consolas,
+        monospace;
+
+    font-size:
+        9px;
+
+    line-height:
+        1.6;
+
+    color:
+        #aaaab0;
+}
+
+
+.terminal-line {
+    white-space:
+        pre-wrap;
+}
+
+
+.terminal-muted {
+    color:
+        #56565c;
+}
+
+
+.terminal-input-row {
+    display:
+        flex;
+
+    align-items:
+        flex-start;
+}
+
+
+.terminal-prompt-symbol {
+    flex:
+        0 0 auto;
+
+    margin-right:
+        7px;
+
+    color:
+        #77777d;
+}
+
+
+.terminal-input {
+    flex:
+        1;
+
+    min-width:
+        0;
+
+    border:
+        none;
+
+    outline:
+        none;
+
+    background:
+        transparent;
+
+    color:
+        #d1d1d4;
+
+    font-family:
+        inherit;
+
+    font-size:
+        inherit;
 }
 
 
@@ -887,193 +1644,160 @@ button {
    SETTINGS
 ============================================================ */
 
-.settings-backdrop {
-    position: absolute;
+.modal-backdrop {
+    position:
+        absolute;
 
-    inset: 0;
+    inset:
+        0;
 
-    z-index: 100;
+    z-index:
+        100;
 
-    display: none;
+    display:
+        none;
 
-    align-items: center;
-    justify-content: center;
+    place-items:
+        centre;
 
     background:
-        rgba(0, 0, 0, .53);
+        rgba(0, 0, 0, .52);
 
     backdrop-filter:
         blur(3px);
 }
 
 
-.settings-backdrop.visible {
-    display: flex;
+.modal-backdrop.open {
+    display:
+        grid;
 }
 
 
-.settings {
+.modal {
     width:
-        min(430px, calc(100% - 28px));
+        min(430px, calc(100% - 30px));
+
+    overflow:
+        hidden;
 
     border:
         1px solid #303034;
 
-    border-radius: 9px;
+    border-radius:
+        8px;
 
-    overflow: hidden;
-
-    background: #171718;
-
-    box-shadow:
-        0 24px 80px
-        rgba(0, 0, 0, .55);
+    background:
+        #171718;
 }
 
 
-.settings-title {
+.modal-head {
     padding:
-        14px
-        15px;
+        14px;
 
     border-bottom:
         1px solid var(--border);
 
-    font-size: 12px;
+    font-size:
+        11px;
 
-    font-weight: 600;
+    font-weight:
+        600;
 }
 
 
-.settings-body {
+.modal-body {
     padding:
         7px
-        15px;
+        14px;
 }
 
 
-.settings-row {
-    min-height: 44px;
+.setting {
+    min-height:
+        43px;
 
-    display: flex;
+    display:
+        flex;
 
-    align-items: center;
-    justify-content: space-between;
+    align-items:
+        centre;
 
-    gap: 14px;
+    justify-content:
+        space-between;
+
+    gap:
+        14px;
 
     border-bottom:
         1px solid var(--border-soft);
 }
 
 
-.settings-row:last-child {
-    border-bottom: none;
+.setting:last-child {
+    border-bottom:
+        none;
 }
 
 
-.settings-name {
-    color: #ceced1;
+.setting-name {
+    color:
+        #c4c4c8;
 
-    font-size: 10px;
+    font-size:
+        9px;
 }
 
 
-.settings-value {
-    max-width: 260px;
-
-    color: #7a7a80;
+.setting-value {
+    color:
+        #74747a;
 
     font-family:
         Consolas,
-        "SFMono-Regular",
         monospace;
 
-    font-size: 9px;
+    font-size:
+        8px;
 
-    text-align: right;
-
-    overflow-wrap: anywhere;
+    text-align:
+        right;
 }
 
 
-.settings-footer {
-    display: flex;
-
-    justify-content: flex-end;
-
+.modal-foot {
     padding:
         9px
-        15px
+        14px
         13px;
-}
 
-
-.done {
-    height: 28px;
-
-    padding:
-        0
-        12px;
-
-    border:
-        1px solid #343438;
-
-    border-radius: 5px;
-
-    background: #212123;
-
-    color: #cccccf;
-
-    font-size: 9px;
-
-    cursor: pointer;
-}
-
-
-.done:hover {
-    background: #28282b;
+    text-align:
+        right;
 }
 
 
 /* ============================================================
-   RESPONSIVE
+   MOBILE
 ============================================================ */
 
-@media (max-width: 700px) {
-
-    :root {
-        --sidebar-width: 190px;
-    }
-
-}
-
-
-@media (max-width: 540px) {
+@media (max-width: 560px) {
 
     .app {
-        grid-template-columns: 1fr;
+        grid-template-columns:
+            1fr;
     }
 
 
     .sidebar {
-        display: none;
+        display:
+            none;
     }
 
 
-    .workspace {
-        padding:
-            25px
-            16px
-            170px;
-    }
-
-
-    .composer-position {
+    .composer-wrap {
         width:
             calc(100% - 18px);
-
-        bottom: 9px;
     }
 
 }
@@ -1092,160 +1816,97 @@ button {
 
     <aside class="sidebar">
 
-        <div class="sidebar-top">
+        <div class="sidebar-head">
 
-            <!-- =================================================
-                 MYTHICAL BRAND
-            ================================================== -->
+            <div class="brand">
 
-            <div class="brand-row">
-
-                <div
-                    class="brand-mark"
-                    aria-label="Mythical AI"
+                <svg
+                    class="brand-symbol"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
                 >
 
-                    <svg
-                        class="mythical-symbol"
-                        viewBox="0 0 32 32"
-                        aria-hidden="true"
-                    >
-
-                        <!-- Outer circle -->
-
-                        <circle
-                            class="mythical-ring"
-                            cx="16"
-                            cy="16"
-                            r="14"
-                        />
+                    <circle
+                        class="symbol-ring"
+                        cx="16"
+                        cy="16"
+                        r="14"
+                    />
 
 
-                        <!-- Original Mythical radial sun -->
+                    <g class="symbol-sun">
 
-                        <g class="mythical-sun">
+                        <line x1="16" y1="7" x2="16" y2="12" />
+                        <line x1="16" y1="20" x2="16" y2="25" />
 
-                            <line
-                                x1="16"
-                                y1="7"
-                                x2="16"
-                                y2="12"
-                            />
+                        <line x1="7" y1="16" x2="12" y2="16" />
+                        <line x1="20" y1="16" x2="25" y2="16" />
 
-                            <line
-                                x1="16"
-                                y1="20"
-                                x2="16"
-                                y2="25"
-                            />
+                        <line x1="9.6" y1="9.6" x2="13.1" y2="13.1" />
+                        <line x1="18.9" y1="18.9" x2="22.4" y2="22.4" />
 
-                            <line
-                                x1="7"
-                                y1="16"
-                                x2="12"
-                                y2="16"
-                            />
+                        <line x1="22.4" y1="9.6" x2="18.9" y2="13.1" />
+                        <line x1="13.1" y1="18.9" x2="9.6" y2="22.4" />
 
-                            <line
-                                x1="20"
-                                y1="16"
-                                x2="25"
-                                y2="16"
-                            />
+                        <circle cx="16" cy="16" r="2.7" />
 
-                            <line
-                                x1="9.6"
-                                y1="9.6"
-                                x2="13.1"
-                                y2="13.1"
-                            />
+                    </g>
 
-                            <line
-                                x1="18.9"
-                                y1="18.9"
-                                x2="22.4"
-                                y2="22.4"
-                            />
-
-                            <line
-                                x1="22.4"
-                                y1="9.6"
-                                x2="18.9"
-                                y2="13.1"
-                            />
-
-                            <line
-                                x1="13.1"
-                                y1="18.9"
-                                x2="9.6"
-                                y2="22.4"
-                            />
-
-                            <circle
-                                cx="16"
-                                cy="16"
-                                r="2.8"
-                            />
-
-                        </g>
-
-                    </svg>
-
-                </div>
+                </svg>
 
 
-                <div class="brand-name">
+                <span class="brand-title">
                     Mythical
-                </div>
+                </span>
 
 
-                <div class="brand-version">
+                <span class="brand-version">
                     1.2
-                </div>
+                </span>
 
             </div>
 
 
             <button
-                id="new-thread"
-                class="new-thread"
+                id="new-task"
+                class="new-task"
                 type="button"
             >
                 <span>＋</span>
-                New thread
+                New task
             </button>
 
         </div>
 
 
-        <!-- =====================================================
-             SEARCH
-        ====================================================== -->
+        <nav class="nav">
 
-        <div class="search-wrap">
-
-            <input
-                id="thread-search"
-                class="search"
-                type="search"
-                placeholder="Search threads"
-                autocomplete="off"
+            <button
+                id="terminal-nav"
+                class="nav-button"
+                type="button"
             >
+                <span class="nav-icon">&gt;_</span>
+                Terminal
+            </button>
 
-        </div>
+
+            <button
+                id="settings-nav"
+                class="nav-button"
+                type="button"
+            >
+                <span class="nav-icon">⚙</span>
+                Settings
+            </button>
+
+        </nav>
 
 
-        <!-- =====================================================
-             THREADS
-        ====================================================== -->
+        <div class="threads">
 
-        <div
-            id="threads"
-            class="threads"
-        >
-
-            <div class="section-label">
-                Threads
+            <div class="section-title">
+                Recent
             </div>
 
 
@@ -1253,32 +1914,27 @@ button {
                 class="thread active"
                 type="button"
             >
-
                 <span class="thread-name">
                     New task
                 </span>
 
-                <span class="thread-meta">
-                    Freyku · current
+                <span class="thread-info">
+                    Mythical
                 </span>
-
             </button>
 
         </div>
 
 
-        <!-- =====================================================
-             FOOTER
-        ====================================================== -->
-
-        <div class="sidebar-footer">
+        <div class="sidebar-foot">
 
             <button
-                id="settings-button"
-                class="sidebar-action"
+                class="nav-button"
                 type="button"
+                id="runtime-info"
             >
-                Settings
+                <span class="nav-icon">●</span>
+                Runtime
             </button>
 
         </div>
@@ -1288,35 +1944,45 @@ button {
 
 
     <!-- ========================================================
-         MAIN
+         WORKSPACE
     ========================================================= -->
 
-    <main class="main">
-
-        <!-- =====================================================
-             TOPBAR
-        ====================================================== -->
+    <main class="work-area">
 
         <header class="topbar">
 
             <div
-                id="thread-title"
-                class="thread-title"
+                id="top-title"
+                class="top-title"
             >
                 New task
             </div>
 
 
-            <div
-                id="connector"
-                class="connector"
-            >
+            <div class="top-actions">
 
-                <span class="connector-dot"></span>
+                <button
+                    id="terminal-top"
+                    class="top-button"
+                    type="button"
+                >
+                    &gt;_
+                    Terminal
+                </button>
 
-                <span id="connector-label">
-                    Connecting
-                </span>
+
+                <div
+                    id="connection"
+                    class="top-button"
+                >
+
+                    <span class="connection-dot"></span>
+
+                    <span id="connection-text">
+                        Connecting
+                    </span>
+
+                </div>
 
             </div>
 
@@ -1324,282 +1990,378 @@ button {
 
 
 
-        <!-- =====================================================
-             WORKSPACE
-        ====================================================== -->
+        <!-- ====================================================
+             CHAT + TERMINAL
+        ===================================================== -->
 
-        <section
-            id="workspace"
-            class="workspace"
+        <div
+            id="central"
+            class="central"
         >
 
-            <div
-                id="conversation"
-                class="conversation"
+            <!-- =================================================
+                 CHAT
+            ================================================== -->
+
+            <section
+                id="chat-area"
+                class="chat-area"
             >
 
                 <div
-                    id="empty-state"
-                    class="empty"
+                    id="conversation"
+                    class="conversation"
                 >
 
-                    <h1 class="empty-title">
-                        What should Mythical build?
-                    </h1>
+                    <div
+                        id="empty-state"
+                        class="empty"
+                    >
+
+                        <h1>
+                            Build something.
+                        </h1>
 
 
-                    <div class="empty-description">
-                        Start a development task, inspect a problem,
-                        design a system, or work directly with your
-                        Roblox project.
-                    </div>
+                        <p>
+                            Ask Mythical to inspect code, debug a system,
+                            design architecture or work through a development
+                            problem.
+                        </p>
 
 
-                    <div class="quick-actions">
+                        <div class="suggestions">
 
-                        <button
-                            class="quick-action"
-                            data-prompt="Help me debug this system."
-                            type="button"
-                        >
-                            Debug
-                        </button>
-
-
-                        <button
-                            class="quick-action"
-                            data-prompt="Review the architecture of this project."
-                            type="button"
-                        >
-                            Review architecture
-                        </button>
+                            <button
+                                class="suggestion"
+                                data-prompt="Review the architecture of this project."
+                                type="button"
+                            >
+                                Review architecture
+                            </button>
 
 
-                        <button
-                            class="quick-action"
-                            data-prompt="Help me build a new Roblox system."
-                            type="button"
-                        >
-                            Build a system
-                        </button>
+                            <button
+                                class="suggestion"
+                                data-prompt="Help me debug this system."
+                                type="button"
+                            >
+                                Debug
+                            </button>
+
+
+                            <button
+                                class="suggestion"
+                                data-prompt="Design a clean implementation for this feature."
+                                type="button"
+                            >
+                                Design implementation
+                            </button>
+
+                        </div>
 
                     </div>
 
                 </div>
 
-            </div>
-
-        </section>
+            </section>
 
 
 
-        <!-- =====================================================
-             COMPOSER
-        ====================================================== -->
+            <!-- =================================================
+                 TERMINAL PANEL
+            ================================================== -->
 
-        <div class="composer-position">
+            <section class="terminal-panel">
 
-            <div class="composer">
+                <div class="terminal-head">
 
-                <textarea
-                    id="prompt"
-                    class="prompt"
-                    rows="1"
-                    placeholder="Describe a task..."
-                    spellcheck="true"
-                    aria-label="Message Mythical"
-                ></textarea>
+                    <div class="terminal-left">
 
-
-                <div class="composer-footer">
-
-                    <div class="composer-options">
-
-                        <select
-                            id="model"
-                            class="composer-select"
-                            aria-label="Model"
-                        >
-
-                            <option value="freyku">
-                                Freyku
-                            </option>
-
-                            <option value="xire">
-                                Xire
-                            </option>
-
-                        </select>
+                        <span>
+                            Terminal
+                        </span>
 
 
                         <select
-                            id="effort"
-                            class="composer-select"
-                            aria-label="Effort"
+                            id="terminal-shell"
+                            class="terminal-shell"
+                            aria-label="Terminal shell"
                         >
-
-                            <option value="low">
-                                Low
+                            <option value="powershell">
+                                PowerShell
                             </option>
 
-                            <option value="medium">
-                                Medium
+                            <option value="cmd">
+                                Command Prompt
                             </option>
 
-                            <option
-                                value="high"
-                                selected
-                            >
-                                High
+                            <option value="bash">
+                                Bash / WSL
                             </option>
-
-                            <option value="xhigh">
-                                XHigh
-                            </option>
-
-                            <option value="max">
-                                Max
-                            </option>
-
                         </select>
 
                     </div>
 
 
                     <button
-                        id="send"
-                        class="send"
+                        id="terminal-close"
+                        class="terminal-close"
                         type="button"
-                        disabled
-                        aria-label="Send"
+                        aria-label="Close terminal"
                     >
-                        ↑
+                        ×
                     </button>
 
                 </div>
 
-            </div>
+
+                <div
+                    id="terminal-body"
+                    class="terminal-body"
+                >
+
+                    <div class="terminal-line terminal-muted">
+                        Mythical Terminal Preview
+                    </div>
+
+                    <div class="terminal-line terminal-muted">
+                        Shell execution is not enabled by the current connector.
+                    </div>
+
+                    <div class="terminal-line terminal-muted">
+                        The next backend update can expose a controlled terminal endpoint.
+                    </div>
 
 
-            <div
-                id="runtime-status"
-                class="runtime-status"
-            >
-                Connecting to Mythical...
+                    <div class="terminal-input-row">
+
+                        <span class="terminal-prompt-symbol">
+                            ›
+                        </span>
+
+                        <input
+                            id="terminal-input"
+                            class="terminal-input"
+                            type="text"
+                            placeholder="Terminal backend not connected"
+                            autocomplete="off"
+                            disabled
+                        >
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+
+            <!-- =================================================
+                 COMPOSER
+            ================================================== -->
+
+            <div class="composer-wrap">
+
+                <div class="composer">
+
+                    <textarea
+                        id="prompt"
+                        class="prompt"
+                        rows="1"
+                        placeholder="Describe a task..."
+                        spellcheck="true"
+                    ></textarea>
+
+
+                    <div class="composer-foot">
+
+                        <div class="composer-controls">
+
+                            <select
+                                id="model"
+                                class="control-select"
+                                aria-label="Model"
+                            >
+                                <option value="freyku">
+                                    Freyku
+                                </option>
+
+                                <option value="xire">
+                                    Xire
+                                </option>
+                            </select>
+
+
+                            <select
+                                id="effort"
+                                class="control-select"
+                                aria-label="Effort"
+                            >
+                                <option value="low">
+                                    Low
+                                </option>
+
+                                <option value="medium">
+                                    Medium
+                                </option>
+
+                                <option
+                                    value="high"
+                                    selected
+                                >
+                                    High
+                                </option>
+
+                                <option value="xhigh">
+                                    XHigh
+                                </option>
+
+                                <option value="max">
+                                    Max
+                                </option>
+                            </select>
+
+                        </div>
+
+
+                        <button
+                            id="send"
+                            class="send"
+                            type="button"
+                            disabled
+                            aria-label="Send"
+                        >
+                            ↑
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <div
+                    id="runtime"
+                    class="runtime"
+                >
+                    Connecting...
+                </div>
+
             </div>
 
         </div>
 
 
 
-        <!-- =====================================================
-             SETTINGS
-        ====================================================== -->
+        <!-- ====================================================
+             SETTINGS MODAL
+        ===================================================== -->
 
         <div
-            id="settings-backdrop"
-            class="settings-backdrop"
+            id="settings-modal"
+            class="modal-backdrop"
         >
 
-            <section
-                class="settings"
-                aria-label="Mythical settings"
-            >
+            <div class="modal">
 
-                <div class="settings-title">
-                    Settings
+                <div class="modal-head">
+                    Runtime
                 </div>
 
 
-                <div class="settings-body">
+                <div class="modal-body">
 
-                    <div class="settings-row">
+                    <div class="setting">
+                        <span class="setting-name">
+                            Mythical
+                        </span>
 
-                        <div class="settings-name">
-                            Version
-                        </div>
-
-                        <div
-                            id="settings-version"
-                            class="settings-value"
+                        <span
+                            id="setting-version"
+                            class="setting-value"
                         >
                             1.2
-                        </div>
-
+                        </span>
                     </div>
 
 
-                    <div class="settings-row">
+                    <div class="setting">
+                        <span class="setting-name">
+                            Freyku primary
+                        </span>
 
-                        <div class="settings-name">
-                            Freyku backend
-                        </div>
-
-                        <div
-                            id="settings-freyku"
-                            class="settings-value"
+                        <span
+                            id="setting-freyku"
+                            class="setting-value"
                         >
                             claude-fable-5-2
-                        </div>
-
+                        </span>
                     </div>
 
 
-                    <div class="settings-row">
+                    <div class="setting">
+                        <span class="setting-name">
+                            Xire primary
+                        </span>
 
-                        <div class="settings-name">
-                            Xire backend
-                        </div>
-
-                        <div
-                            id="settings-xire"
-                            class="settings-value"
+                        <span
+                            id="setting-xire"
+                            class="setting-value"
                         >
                             claude-opus-5-5
-                        </div>
-
+                        </span>
                     </div>
 
 
-                    <div class="settings-row">
+                    <div class="setting">
+                        <span class="setting-name">
+                            Claude
+                        </span>
 
-                        <div class="settings-name">
-                            Claude Code
-                        </div>
-
-                        <div
-                            id="settings-claude"
-                            class="settings-value"
+                        <span
+                            id="setting-claude"
+                            class="setting-value"
                         >
                             Checking
-                        </div>
-
+                        </span>
                     </div>
 
 
-                    <div class="settings-row">
+                    <div class="setting">
+                        <span class="setting-name">
+                            Fallback
+                        </span>
 
-                        <div class="settings-name">
-                            Global connector
-                        </div>
-
-                        <div
-                            id="settings-bridge"
-                            class="settings-value"
+                        <span
+                            id="setting-fallback"
+                            class="setting-value"
                         >
                             Checking
-                        </div>
+                        </span>
+                    </div>
 
+
+                    <div class="setting">
+                        <span class="setting-name">
+                            Fast fallback
+                        </span>
+
+                        <span
+                            id="setting-fast-fallback"
+                            class="setting-value"
+                        >
+                            Off
+                        </span>
                     </div>
 
                 </div>
 
 
-                <div class="settings-footer">
+                <div class="modal-foot">
 
                     <button
-                        id="settings-done"
-                        class="done"
+                        id="settings-close"
+                        class="top-button"
                         type="button"
                     >
                         Done
@@ -1607,7 +2369,7 @@ button {
 
                 </div>
 
-            </section>
+            </div>
 
         </div>
 
@@ -1620,592 +2382,1475 @@ button {
 
 (() => {
 
-    "use strict";
+"use strict";
 
 
-    /* ============================================================
-       LOCAL CONNECTOR
-    ============================================================ */
+/* ============================================================
+   BRIDGE
+============================================================ */
 
-    const BRIDGE =
-        window.location.origin.startsWith("http")
-            ? window.location.origin
-            : "http://127.0.0.1:17841";
+const BRIDGE =
+    window.location.origin.startsWith("http")
+        ? window.location.origin
+        : "http://127.0.0.1:17841";
 
 
-    /* ============================================================
-       ELEMENTS
-    ============================================================ */
+/* ============================================================
+   ELEMENTS
+============================================================ */
 
-    const prompt =
-        document.getElementById(
-            "prompt"
+const prompt =
+    document.getElementById("prompt");
+
+const send =
+    document.getElementById("send");
+
+const model =
+    document.getElementById("model");
+
+const effort =
+    document.getElementById("effort");
+
+const conversation =
+    document.getElementById("conversation");
+
+const chatArea =
+    document.getElementById("chat-area");
+
+const topTitle =
+    document.getElementById("top-title");
+
+const runtime =
+    document.getElementById("runtime");
+
+const connection =
+    document.getElementById("connection");
+
+const connectionText =
+    document.getElementById("connection-text");
+
+const central =
+    document.getElementById("central");
+
+const terminalNav =
+    document.getElementById("terminal-nav");
+
+const terminalTop =
+    document.getElementById("terminal-top");
+
+const terminalClose =
+    document.getElementById("terminal-close");
+
+const newTask =
+    document.getElementById("new-task");
+
+const settingsNav =
+    document.getElementById("settings-nav");
+
+const runtimeInfo =
+    document.getElementById("runtime-info");
+
+const settingsModal =
+    document.getElementById("settings-modal");
+
+const settingsClose =
+    document.getElementById("settings-close");
+
+const settingVersion =
+    document.getElementById("setting-version");
+
+const settingFreyku =
+    document.getElementById("setting-freyku");
+
+const settingXire =
+    document.getElementById("setting-xire");
+
+const settingClaude =
+    document.getElementById("setting-claude");
+
+const settingFallback =
+    document.getElementById("setting-fallback");
+
+const settingFastFallback =
+    document.getElementById("setting-fast-fallback");
+
+
+/* ============================================================
+   STATE
+============================================================ */
+
+const state = {
+
+    connected:
+        false,
+
+    sending:
+        false,
+
+    count:
+        0,
+
+    terminalOpen:
+        false
+
+};
+
+
+/* ============================================================
+   SAFE HTML ESCAPING
+============================================================ */
+
+function escapeHTML(text) {
+
+    return text
+
+        .replaceAll("&", "&amp;")
+
+        .replaceAll("<", "&lt;")
+
+        .replaceAll(">", "&gt;")
+
+        .replaceAll('"', "&quot;")
+
+        .replaceAll("'", "&#039;");
+
+}
+
+
+/* ============================================================
+   INLINE MARKDOWN
+============================================================ */
+
+function renderInline(text) {
+
+    let safe =
+        escapeHTML(text);
+
+
+    safe =
+        safe.replace(
+            /`([^`\n]+)`/g,
+            "<code>$1</code>"
         );
 
-    const send =
-        document.getElementById(
-            "send"
-        );
 
-    const model =
-        document.getElementById(
-            "model"
-        );
-
-    const effort =
-        document.getElementById(
-            "effort"
-        );
-
-    const conversation =
-        document.getElementById(
-            "conversation"
-        );
-
-    const workspace =
-        document.getElementById(
-            "workspace"
-        );
-
-    const connector =
-        document.getElementById(
-            "connector"
-        );
-
-    const connectorLabel =
-        document.getElementById(
-            "connector-label"
-        );
-
-    const runtimeStatus =
-        document.getElementById(
-            "runtime-status"
-        );
-
-    const threadTitle =
-        document.getElementById(
-            "thread-title"
-        );
-
-    const newThread =
-        document.getElementById(
-            "new-thread"
-        );
-
-    const settingsButton =
-        document.getElementById(
-            "settings-button"
-        );
-
-    const settingsBackdrop =
-        document.getElementById(
-            "settings-backdrop"
-        );
-
-    const settingsDone =
-        document.getElementById(
-            "settings-done"
-        );
-
-    const settingsVersion =
-        document.getElementById(
-            "settings-version"
-        );
-
-    const settingsFreyku =
-        document.getElementById(
-            "settings-freyku"
-        );
-
-    const settingsXire =
-        document.getElementById(
-            "settings-xire"
-        );
-
-    const settingsClaude =
-        document.getElementById(
-            "settings-claude"
-        );
-
-    const settingsBridge =
-        document.getElementById(
-            "settings-bridge"
+    safe =
+        safe.replace(
+            /\*\*([^*\n]+)\*\*/g,
+            "<strong>$1</strong>"
         );
 
 
-    /* ============================================================
-       STATE
-    ============================================================ */
-
-    const state = {
-
-        connected:
-            false,
-
-        sending:
-            false,
-
-        messageCount:
-            0
-
-    };
+    safe =
+        safe.replace(
+            /__([^_\n]+)__/g,
+            "<strong>$1</strong>"
+        );
 
 
-    /* ============================================================
-       TEXTAREA
-    ============================================================ */
-
-    function resizePrompt() {
-
-        prompt.style.height =
-            "auto";
+    safe =
+        safe.replace(
+            /(^|[^*])\*([^*\n]+)\*/g,
+            "$1<em>$2</em>"
+        );
 
 
-        prompt.style.height =
-            Math.min(
-                prompt.scrollHeight,
-                210
-            )
-            + "px";
+    return safe;
 
-    }
+}
 
 
-    function updateSend() {
+/* ============================================================
+   MARKDOWN RENDERER
+============================================================ */
 
-        send.disabled =
-            state.sending
-            ||
-            !state.connected
-            ||
-            prompt.value.trim().length === 0;
+function renderMarkdown(source) {
 
-    }
-
-
-    prompt.addEventListener(
-        "input",
-        () => {
-
-            resizePrompt();
-
-            updateSend();
-
-        }
-    );
+    source =
+        String(source || "")
+            .replace(/\r\n/g, "\n");
 
 
-    prompt.addEventListener(
-        "keydown",
-        event => {
+    /*
+        Extract fenced code blocks first so Markdown
+        replacements never modify code contents.
+    */
 
-            if (
-                event.key === "Enter"
-                &&
-                !event.shiftKey
-            ) {
-
-                event.preventDefault();
+    const blocks = [];
 
 
-                if (!send.disabled) {
+    source =
+        source.replace(
+            /```([^\n`]*)\n([\s\S]*?)```/g,
+            (_, language, code) => {
 
-                    sendMessage();
+                const index =
+                    blocks.length;
 
-                }
+
+                blocks.push({
+
+                    language:
+                        language.trim(),
+
+                    code:
+                        code.replace(/\n$/, "")
+
+                });
+
+
+                return `\n@@CODE_BLOCK_${index}@@\n`;
 
             }
+        );
 
+
+    const lines =
+        source.split("\n");
+
+
+    let html =
+        "";
+
+
+    let paragraph =
+        [];
+
+
+    let listType =
+        null;
+
+
+    function closeParagraph() {
+
+        if (!paragraph.length) {
+            return;
         }
-    );
 
 
-    /* ============================================================
-       CONNECTOR STATUS
-    ============================================================ */
+        html +=
 
-    function setConnection(
-        connected
+            "<p>"
+
+            + renderInline(
+                paragraph.join(" ")
+            )
+
+            + "</p>";
+
+
+        paragraph = [];
+
+    }
+
+
+    function closeList() {
+
+        if (!listType) {
+            return;
+        }
+
+
+        html +=
+            `</${listType}>`;
+
+
+        listType =
+            null;
+
+    }
+
+
+    for (
+        let index = 0;
+        index < lines.length;
+        index++
     ) {
 
-        state.connected =
-            connected;
+        const line =
+            lines[index];
 
 
-        connector.classList.toggle(
-            "connected",
-            connected
-        );
+        const trimmed =
+            line.trim();
 
 
-        connector.classList.toggle(
-            "error",
-            !connected
-        );
-
-
-        connectorLabel.textContent =
-            connected
-                ? "Connected"
-                : "Offline";
-
-
-        settingsBridge.textContent =
-            connected
-                ? BRIDGE
-                : "Unavailable";
-
-
-        runtimeStatus.textContent =
-            connected
-                ? "Mythical connector ready"
-                : "Mythical global connector is not running";
-
-
-        updateSend();
-
-    }
-
-
-    async function refreshStatus() {
-
-        try {
-
-            const response =
-                await fetch(
-                    BRIDGE + "/status",
-                    {
-                        method:
-                            "GET",
-
-                        cache:
-                            "no-store"
-                    }
-                );
-
-
-            if (!response.ok) {
-
-                throw new Error(
-                    "Status request failed"
-                );
-
-            }
-
-
-            const status =
-                await response.json();
-
-
-            setConnection(
-                status.connected === true
+        const codeMatch =
+            trimmed.match(
+                /^@@CODE_BLOCK_(\d+)@@$/
             );
 
 
-            settingsVersion.textContent =
-                status.version
-                ||
-                "1.2";
+        if (codeMatch) {
+
+            closeParagraph();
+
+            closeList();
 
 
-            settingsFreyku.textContent =
-                status.freykuModel
-                ||
-                "claude-fable-5-2";
+            const block =
+                blocks[
+                    Number(
+                        codeMatch[1]
+                    )
+                ];
 
 
-            settingsXire.textContent =
-                status.xireModel
-                ||
-                "claude-opus-5-5";
+            const language =
+                escapeHTML(
+                    block.language || "code"
+                );
 
 
-            if (!status.claudeInstalled) {
+            const code =
+                escapeHTML(
+                    block.code
+                );
 
-                settingsClaude.textContent =
-                    "Not installed";
+
+            html += `
+
+                <div class="code-block">
+
+                    <div class="code-head">
+
+                        <span>
+                            ${language}
+                        </span>
+
+                        <button
+                            class="copy-code"
+                            type="button"
+                        >
+                            Copy
+                        </button>
+
+                    </div>
+
+                    <pre><code>${code}</code></pre>
+
+                </div>
+            `;
+
+
+            continue;
+
+        }
+
+
+        if (!trimmed) {
+
+            closeParagraph();
+
+            closeList();
+
+            continue;
+
+        }
+
+
+        const heading =
+            trimmed.match(
+                /^(#{1,3})\s+(.+)$/
+            );
+
+
+        if (heading) {
+
+            closeParagraph();
+
+            closeList();
+
+
+            const level =
+                heading[1].length;
+
+
+            html +=
+
+                `<h${level}>`
+
+                + renderInline(
+                    heading[2]
+                )
+
+                + `</h${level}>`;
+
+
+            continue;
+
+        }
+
+
+        const quote =
+            trimmed.match(
+                /^>\s?(.*)$/
+            );
+
+
+        if (quote) {
+
+            closeParagraph();
+
+            closeList();
+
+
+            html +=
+
+                "<blockquote>"
+
+                + renderInline(
+                    quote[1]
+                )
+
+                + "</blockquote>";
+
+
+            continue;
+
+        }
+
+
+        const unordered =
+            trimmed.match(
+                /^[-*]\s+(.+)$/
+            );
+
+
+        if (unordered) {
+
+            closeParagraph();
+
+
+            if (listType !== "ul") {
+
+                closeList();
+
+                html +=
+                    "<ul>";
+
+
+                listType =
+                    "ul";
 
             }
 
-            else if (
-                !status.claudeAuthenticated
-            ) {
 
-                settingsClaude.textContent =
-                    "Authentication required";
+            html +=
+
+                "<li>"
+
+                + renderInline(
+                    unordered[1]
+                )
+
+                + "</li>";
+
+
+            continue;
+
+        }
+
+
+        const ordered =
+            trimmed.match(
+                /^\d+[.)]\s+(.+)$/
+            );
+
+
+        if (ordered) {
+
+            closeParagraph();
+
+
+            if (listType !== "ol") {
+
+                closeList();
+
+                html +=
+                    "<ol>";
+
+
+                listType =
+                    "ol";
 
             }
 
-            else {
 
-                settingsClaude.textContent =
-                    "Connected";
+            html +=
 
-            }
+                "<li>"
+
+                + renderInline(
+                    ordered[1]
+                )
+
+                + "</li>";
+
+
+            continue;
+
+        }
+
+
+        closeList();
+
+
+        paragraph.push(
+            trimmed
+        );
+
+    }
+
+
+    closeParagraph();
+
+    closeList();
+
+
+    return html;
+
+}
+
+
+/* ============================================================
+   COPY CODE
+============================================================ */
+
+conversation.addEventListener(
+    "click",
+    async event => {
+
+        const button =
+            event.target.closest(
+                ".copy-code"
+            );
+
+
+        if (!button) {
+            return;
+        }
+
+
+        const block =
+            button.closest(
+                ".code-block"
+            );
+
+
+        const code =
+            block.querySelector(
+                "code"
+            ).textContent;
+
+
+        try {
+
+            await navigator.clipboard.writeText(
+                code
+            );
+
+
+            button.textContent =
+                "Copied";
+
+
+            setTimeout(
+                () => {
+
+                    button.textContent =
+                        "Copy";
+
+                },
+                1200
+            );
 
         }
 
         catch {
 
-            setConnection(
-                false
-            );
-
-
-            settingsClaude.textContent =
-                "Unavailable";
+            button.textContent =
+                "Failed";
 
         }
 
     }
+);
 
 
-    /* ============================================================
-       MESSAGES
-    ============================================================ */
+/* ============================================================
+   TEXTAREA
+============================================================ */
 
-    function removeEmptyState() {
+function resizePrompt() {
 
-        const empty =
-            document.getElementById(
-                "empty-state"
-            );
+    prompt.style.height =
+        "auto";
 
 
-        if (empty) {
+    prompt.style.height =
 
-            empty.remove();
+        Math.min(
+            prompt.scrollHeight,
+            190
+        )
+
+        + "px";
+
+}
+
+
+function updateSend() {
+
+    send.disabled =
+
+        !state.connected
+
+        ||
+
+        state.sending
+
+        ||
+
+        !prompt.value.trim();
+
+}
+
+
+prompt.addEventListener(
+    "input",
+    () => {
+
+        resizePrompt();
+
+        updateSend();
+
+    }
+);
+
+
+prompt.addEventListener(
+    "keydown",
+    event => {
+
+        if (
+            event.key === "Enter"
+            &&
+            !event.shiftKey
+        ) {
+
+            event.preventDefault();
+
+
+            if (!send.disabled) {
+
+                sendMessage();
+
+            }
 
         }
 
     }
+);
 
 
-    function appendMessage(
-        role,
-        text,
-        label
-    ) {
+/* ============================================================
+   CONNECTION
+============================================================ */
 
-        removeEmptyState();
+function setConnection(
+    connected
+) {
 
-
-        const element =
-            document.createElement(
-                "article"
-            );
+    state.connected =
+        connected;
 
 
-        element.className =
-            "message " + role;
+    connection.classList.toggle(
+        "connected",
+        connected
+    );
 
 
-        const header =
-            document.createElement(
-                "div"
-            );
+    connection.classList.toggle(
+        "offline",
+        !connected
+    );
 
 
-        header.className =
-            "message-header";
+    connectionText.textContent =
+        connected
+            ? "Connected"
+            : "Offline";
 
 
-        if (role === "assistant") {
-
-            const indicator =
-                document.createElement(
-                    "span"
-                );
+    runtime.textContent =
+        connected
+            ? "Runtime ready"
+            : "Connector unavailable";
 
 
-            indicator.className =
-                "model-indicator";
+    updateSend();
+
+}
 
 
-            header.appendChild(
-                indicator
-            );
+/* ============================================================
+   STATUS
+============================================================ */
 
-        }
+async function refreshStatus() {
 
+    try {
 
-        const name =
-            document.createElement(
-                "span"
-            );
-
-
-        name.textContent =
-            label;
-
-
-        header.appendChild(
-            name
-        );
-
-
-        const body =
-            document.createElement(
-                "div"
-            );
-
-
-        body.className =
-            "message-body";
-
-
-        body.textContent =
-            text;
-
-
-        element.appendChild(
-            header
-        );
-
-
-        element.appendChild(
-            body
-        );
-
-
-        conversation.appendChild(
-            element
-        );
-
-
-        workspace.scrollTop =
-            workspace.scrollHeight;
-
-
-        return element;
-
-    }
-
-
-    function appendError(
-        message
-    ) {
-
-        const element =
-            appendMessage(
-                "assistant",
-                message,
-                "Error"
-            );
-
-
-        element
-            .querySelector(
-                ".message-body"
-            )
-            .classList.add(
-                "message-error"
-            );
-
-    }
-
-
-    function showThinking(
-        selectedModel
-    ) {
-
-        removeEmptyState();
-
-
-        const element =
-            document.createElement(
-                "div"
-            );
-
-
-        element.className =
-            "message";
-
-
-        element.innerHTML =
-            `
-            <div class="thinking">
-
-                <span
-                    class="thinking-indicator"
-                ></span>
-
-                ${
-                    selectedModel === "xire"
-                        ? "Xire"
-                        : "Freyku"
+        const response =
+            await fetch(
+                BRIDGE + "/status",
+                {
+                    cache:
+                        "no-store"
                 }
-                is working
+            );
+
+
+        if (!response.ok) {
+
+            throw new Error();
+
+        }
+
+
+        const status =
+            await response.json();
+
+
+        setConnection(
+            status.connected === true
+        );
+
+
+        settingVersion.textContent =
+            status.version || "1.2";
+
+
+        settingFreyku.textContent =
+            status.freykuModel ||
+            "claude-fable-5-2";
+
+
+        settingXire.textContent =
+            status.xireModel ||
+            "claude-opus-5-5";
+
+
+        if (!status.claudeInstalled) {
+
+            settingClaude.textContent =
+                "Not installed";
+
+        }
+
+        else if (
+            !status.claudeAuthenticated
+        ) {
+
+            settingClaude.textContent =
+                "Authentication required";
+
+        }
+
+        else {
+
+            settingClaude.textContent =
+                "Connected";
+
+        }
+
+
+        settingFallback.textContent =
+            status.fallbackInstalled
+                ? "Available"
+                : "Missing";
+
+
+        settingFastFallback.textContent =
+            status.fastFallback
+                ? "Active"
+                : "Off";
+
+    }
+
+    catch {
+
+        setConnection(
+            false
+        );
+
+    }
+
+}
+
+
+/* ============================================================
+   EMPTY STATE
+============================================================ */
+
+function removeEmpty() {
+
+    const empty =
+        document.getElementById(
+            "empty-state"
+        );
+
+
+    if (empty) {
+
+        empty.remove();
+
+    }
+
+}
+
+
+/* ============================================================
+   USER MESSAGE
+============================================================ */
+
+function addUserMessage(
+    text
+) {
+
+    removeEmpty();
+
+
+    const element =
+        document.createElement(
+            "article"
+        );
+
+
+    element.className =
+        "message";
+
+
+    element.innerHTML = `
+
+        <div class="message-heading">
+            You
+        </div>
+
+        <div class="user-text"></div>
+    `;
+
+
+    element.querySelector(
+        ".user-text"
+    ).textContent =
+        text;
+
+
+    conversation.appendChild(
+        element
+    );
+
+
+    chatArea.scrollTop =
+        chatArea.scrollHeight;
+
+}
+
+
+/* ============================================================
+   ASSISTANT MESSAGE
+============================================================ */
+
+function addAssistantMessage(
+    text,
+    selectedModel,
+    backend,
+    fallback
+) {
+
+    removeEmpty();
+
+
+    const element =
+        document.createElement(
+            "article"
+        );
+
+
+    element.className =
+        "message";
+
+
+    const label =
+        selectedModel === "xire"
+            ? "Xire"
+            : "Freyku";
+
+
+    const heading =
+        document.createElement(
+            "div"
+        );
+
+
+    heading.className =
+        "message-heading";
+
+
+    heading.innerHTML = `
+
+        <span class="message-model">
+
+            <span class="message-model-dot"></span>
+
+            <span>${label}</span>
+
+        </span>
+
+        ${
+            backend
+
+                ? `<span class="backend">${escapeHTML(backend)}</span>`
+
+                : ""
+        }
+
+        ${
+            fallback
+
+                ? `<span class="fallback-badge">fallback</span>`
+
+                : ""
+        }
+    `;
+
+
+    const body =
+        document.createElement(
+            "div"
+        );
+
+
+    body.className =
+        "markdown";
+
+
+    body.innerHTML =
+        renderMarkdown(
+            text
+        );
+
+
+    element.appendChild(
+        heading
+    );
+
+
+    element.appendChild(
+        body
+    );
+
+
+    conversation.appendChild(
+        element
+    );
+
+
+    chatArea.scrollTop =
+        chatArea.scrollHeight;
+
+}
+
+
+/* ============================================================
+   ERROR
+============================================================ */
+
+function addError(
+    text
+) {
+
+    addAssistantMessage(
+        `**Error**\n\n${text}`,
+        "freyku",
+        "",
+        false
+    );
+
+}
+
+
+/* ============================================================
+   THINKING
+============================================================ */
+
+function addThinking(
+    selectedModel
+) {
+
+    removeEmpty();
+
+
+    const element =
+        document.createElement(
+            "div"
+        );
+
+
+    element.className =
+        "message";
+
+
+    element.innerHTML = `
+
+        <div class="thinking">
+
+            <span class="thinking-dot"></span>
+
+            ${
+                selectedModel === "xire"
+                    ? "Xire"
+                    : "Freyku"
+            }
+
+            is working
+
+        </div>
+    `;
+
+
+    conversation.appendChild(
+        element
+    );
+
+
+    chatArea.scrollTop =
+        chatArea.scrollHeight;
+
+
+    return element;
+
+}
+
+
+/* ============================================================
+   SEND MESSAGE
+============================================================ */
+
+async function sendMessage() {
+
+    const text =
+        prompt.value.trim();
+
+
+    if (
+        !text
+        ||
+        state.sending
+        ||
+        !state.connected
+    ) {
+
+        return;
+
+    }
+
+
+    const selectedModel =
+        model.value;
+
+
+    const selectedEffort =
+        effort.value;
+
+
+    if (
+        state.count === 0
+    ) {
+
+        topTitle.textContent =
+
+            text.length > 55
+
+                ? text.slice(
+                    0,
+                    55
+                ) + "…"
+
+                : text;
+
+    }
+
+
+    state.count++;
+
+
+    addUserMessage(
+        text
+    );
+
+
+    prompt.value =
+        "";
+
+
+    resizePrompt();
+
+
+    state.sending =
+        true;
+
+
+    updateSend();
+
+
+    const thinking =
+        addThinking(
+            selectedModel
+        );
+
+
+    runtime.textContent =
+        "Working…";
+
+
+    try {
+
+        const response =
+            await fetch(
+                BRIDGE + "/message",
+                {
+
+                    method:
+                        "POST",
+
+                    headers: {
+
+                        "Content-Type":
+                            "application/json"
+
+                    },
+
+                    body:
+                        JSON.stringify({
+
+                            model:
+                                selectedModel,
+
+                            effort:
+                                selectedEffort,
+
+                            message:
+                                text
+
+                        })
+
+                }
+            );
+
+
+        let result;
+
+
+        try {
+
+            result =
+                await response.json();
+
+        }
+
+        catch {
+
+            throw new Error(
+                "The backend returned an invalid response."
+            );
+
+        }
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                result.error ||
+                "The request failed."
+            );
+
+        }
+
+
+        thinking.remove();
+
+
+        addAssistantMessage(
+
+            result.content || "",
+
+            selectedModel,
+
+            result.backend || "",
+
+            result.fallback === true
+
+        );
+
+
+        runtime.textContent =
+
+            result.fallback
+
+                ? `${result.backend} fallback`
+
+                : "Ready";
+
+
+        refreshStatus();
+
+    }
+
+    catch (error) {
+
+        thinking.remove();
+
+
+        addError(
+            error.message ||
+            "Mythical could not complete the request."
+        );
+
+
+        runtime.textContent =
+            "Request failed";
+
+
+        refreshStatus();
+
+    }
+
+    finally {
+
+        state.sending =
+            false;
+
+
+        updateSend();
+
+
+        prompt.focus();
+
+    }
+
+}
+
+
+send.addEventListener(
+    "click",
+    sendMessage
+);
+
+
+/* ============================================================
+   MODEL DEFAULT EFFORT
+============================================================ */
+
+model.addEventListener(
+    "change",
+    () => {
+
+        effort.value =
+
+            model.value === "xire"
+
+                ? "medium"
+
+                : "high";
+
+    }
+);
+
+
+/* ============================================================
+   SUGGESTIONS
+============================================================ */
+
+document
+    .querySelectorAll(
+        ".suggestion"
+    )
+    .forEach(
+        button => {
+
+            button.addEventListener(
+                "click",
+                () => {
+
+                    prompt.value =
+                        button.dataset.prompt || "";
+
+
+                    resizePrompt();
+
+                    updateSend();
+
+                    prompt.focus();
+
+                }
+            );
+
+        }
+    );
+
+
+/* ============================================================
+   TERMINAL
+============================================================ */
+
+function setTerminal(
+    open
+) {
+
+    state.terminalOpen =
+        open;
+
+
+    central.classList.toggle(
+        "terminal-open",
+        open
+    );
+
+}
+
+
+terminalNav.addEventListener(
+    "click",
+    () => {
+
+        setTerminal(
+            !state.terminalOpen
+        );
+
+    }
+);
+
+
+terminalTop.addEventListener(
+    "click",
+    () => {
+
+        setTerminal(
+            !state.terminalOpen
+        );
+
+    }
+);
+
+
+terminalClose.addEventListener(
+    "click",
+    () => {
+
+        setTerminal(
+            false
+        );
+
+    }
+);
+
+
+/* ============================================================
+   SETTINGS
+============================================================ */
+
+function openSettings() {
+
+    settingsModal.classList.add(
+        "open"
+    );
+
+
+    refreshStatus();
+
+}
+
+
+settingsNav.addEventListener(
+    "click",
+    openSettings
+);
+
+
+runtimeInfo.addEventListener(
+    "click",
+    openSettings
+);
+
+
+settingsClose.addEventListener(
+    "click",
+    () => {
+
+        settingsModal.classList.remove(
+            "open"
+        );
+
+    }
+);
+
+
+settingsModal.addEventListener(
+    "click",
+    event => {
+
+        if (
+            event.target ===
+            settingsModal
+        ) {
+
+            settingsModal.classList.remove(
+                "open"
+            );
+
+        }
+
+    }
+);
+
+
+/* ============================================================
+   NEW TASK
+============================================================ */
+
+newTask.addEventListener(
+    "click",
+    () => {
+
+        conversation.innerHTML = `
+
+            <div
+                id="empty-state"
+                class="empty"
+            >
+
+                <h1>
+                    Build something.
+                </h1>
+
+                <p>
+                    Start a new development task with Mythical.
+                </p>
 
             </div>
-            `;
+        `;
 
 
-        conversation.appendChild(
-            element
-        );
+        state.count =
+            0;
 
 
-        workspace.scrollTop =
-            workspace.scrollHeight;
-
-
-        return element;
-
-    }
-
-
-    /* ============================================================
-       SEND MESSAGE
-    ============================================================ */
-
-    async function sendMessage() {
-
-        const text =
-            prompt.value.trim();
-
-
-        if (
-            !text
-            ||
-            state.sending
-            ||
-            !state.connected
-        ) {
-
-            return;
-
-        }
-
-
-        const selectedModel =
-            model.value;
-
-
-        const selectedEffort =
-            effort.value;
-
-
-        if (
-            state.messageCount === 0
-        ) {
-
-            threadTitle.textContent =
-                text.length > 52
-                    ? text.slice(
-                        0,
-                        52
-                    ) + "…"
-                    : text;
-
-        }
-
-
-        appendMessage(
-            "user",
-            text,
-            "You"
-        );
+        topTitle.textContent =
+            "New task";
 
 
         prompt.value =
@@ -2214,339 +3859,32 @@ button {
 
         resizePrompt();
 
-
-        state.sending =
-            true;
-
-
-        state.messageCount++;
-
-
         updateSend();
 
-
-        const thinking =
-            showThinking(
-                selectedModel
-            );
-
-
-        runtimeStatus.textContent =
-            selectedModel === "xire"
-                ? "Xire · claude-opus-5-5"
-                : "Freyku · claude-fable-5-2";
-
-
-        try {
-
-            const response =
-                await fetch(
-                    BRIDGE + "/message",
-                    {
-
-                        method:
-                            "POST",
-
-                        headers: {
-
-                            "Content-Type":
-                                "application/json"
-
-                        },
-
-                        body:
-                            JSON.stringify({
-
-                                model:
-                                    selectedModel,
-
-                                effort:
-                                    selectedEffort,
-
-                                message:
-                                    text
-
-                            })
-
-                    }
-                );
-
-
-            let result;
-
-
-            try {
-
-                result =
-                    await response.json();
-
-            }
-
-            catch {
-
-                throw new Error(
-                    "Mythical returned an invalid response."
-                );
-
-            }
-
-
-            if (!response.ok) {
-
-                throw new Error(
-                    result.error
-                    ||
-                    "The model could not complete the request."
-                );
-
-            }
-
-
-            thinking.remove();
-
-
-            appendMessage(
-                "assistant",
-                result.content || "",
-                selectedModel === "xire"
-                    ? "Xire"
-                    : "Freyku"
-            );
-
-
-            runtimeStatus.textContent =
-                "Ready";
-
-        }
-
-        catch (error) {
-
-            thinking.remove();
-
-
-            appendError(
-                error.message
-                ||
-                "Mythical could not complete the request."
-            );
-
-
-            runtimeStatus.textContent =
-                "Request failed";
-
-
-            refreshStatus();
-
-        }
-
-        finally {
-
-            state.sending =
-                false;
-
-
-            updateSend();
-
-
-            prompt.focus();
-
-        }
+        prompt.focus();
 
     }
+);
 
 
-    send.addEventListener(
-        "click",
-        sendMessage
-    );
+/* ============================================================
+   START
+============================================================ */
 
+resizePrompt();
 
-    /* ============================================================
-       MODEL DEFAULTS
-    ============================================================ */
+updateSend();
 
-    model.addEventListener(
-        "change",
-        () => {
+refreshStatus();
 
-            effort.value =
-                model.value === "xire"
-                    ? "medium"
-                    : "high";
 
-        }
-    );
+setInterval(
+    refreshStatus,
+    10000
+);
 
 
-    /* ============================================================
-       QUICK ACTIONS
-    ============================================================ */
-
-    document
-        .querySelectorAll(
-            ".quick-action"
-        )
-        .forEach(
-            button => {
-
-                button.addEventListener(
-                    "click",
-                    () => {
-
-                        prompt.value =
-                            button.dataset.prompt
-                            ||
-                            "";
-
-
-                        resizePrompt();
-
-
-                        updateSend();
-
-
-                        prompt.focus();
-
-                    }
-                );
-
-            }
-        );
-
-
-    /* ============================================================
-       NEW THREAD
-    ============================================================ */
-
-    newThread.addEventListener(
-        "click",
-        () => {
-
-            conversation.innerHTML =
-                `
-                <div
-                    id="empty-state"
-                    class="empty"
-                >
-
-                    <h1 class="empty-title">
-                        What should Mythical build?
-                    </h1>
-
-                    <div class="empty-description">
-                        Start a development task, inspect a problem,
-                        design a system, or work directly with your
-                        Roblox project.
-                    </div>
-
-                    <div class="quick-actions">
-
-                        <button
-                            class="quick-action"
-                            data-prompt="Help me debug this system."
-                            type="button"
-                        >
-                            Debug
-                        </button>
-
-                    </div>
-
-                </div>
-                `;
-
-
-            state.messageCount =
-                0;
-
-
-            threadTitle.textContent =
-                "New task";
-
-
-            prompt.value =
-                "";
-
-
-            resizePrompt();
-
-
-            updateSend();
-
-
-            prompt.focus();
-
-        }
-    );
-
-
-    /* ============================================================
-       SETTINGS
-    ============================================================ */
-
-    settingsButton.addEventListener(
-        "click",
-        () => {
-
-            settingsBackdrop.classList.add(
-                "visible"
-            );
-
-
-            refreshStatus();
-
-        }
-    );
-
-
-    settingsDone.addEventListener(
-        "click",
-        () => {
-
-            settingsBackdrop.classList.remove(
-                "visible"
-            );
-
-        }
-    );
-
-
-    settingsBackdrop.addEventListener(
-        "click",
-        event => {
-
-            if (
-                event.target ===
-                settingsBackdrop
-            ) {
-
-                settingsBackdrop.classList.remove(
-                    "visible"
-                );
-
-            }
-
-        }
-    );
-
-
-    /* ============================================================
-       START
-    ============================================================ */
-
-    resizePrompt();
-
-    updateSend();
-
-    refreshStatus();
-
-
-    setInterval(
-        refreshStatus,
-        10000
-    );
-
-
-    prompt.focus();
+prompt.focus();
 
 })();
 

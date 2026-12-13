@@ -1,46 +1,34 @@
 // ============================================================================
-// Mythical AI Fallback Manager
+// Mythical AI Fallback Engine
 // _fallback/fallback.cpp
 //
-// Fallback chain:
+// Mythical AI 1.2
 //
-// Primary Mythical model fails
+// Fallback order:
+//
+//   Claude Haiku 5.5
 //          |
+//          | unavailable
 //          v
-// Claude Haiku 5.5
-//          |
-//          | fails
-//          v
-// Big Pickle via OpenCode
-//          |
-//          | fails
-//          v
-// No backend available
+//   Big Pickle through OpenCode
 //
-// This executable is invoked by mythicalbrg.exe.
-//
-// Usage:
-//
-//   mythicalfallback.exe "prompt"
-//
-// Optional:
-//
-//   mythicalfallback.exe --status
-//
-// Output:
-//   JSON
+// Big Pickle uses OpenCode's structured JSON output so that terminal UI
+// decorations are not returned to Mythical.
 // ============================================================================
 
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 
 #include <windows.h>
 
 #include <array>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 
 // ============================================================================
@@ -83,11 +71,9 @@ struct FallbackResult
 {
     bool success = false;
 
-    bool fallback = true;
-
     std::string backend;
 
-    std::string output;
+    std::string content;
 
     std::string error;
 };
@@ -126,8 +112,29 @@ std::string trim(
 }
 
 
+std::string lower(
+    std::string value
+)
+{
+    for (char& character : value)
+    {
+        character =
+            static_cast<char>(
+                std::tolower(
+                    static_cast<unsigned char>(
+                        character
+                    )
+                )
+            );
+    }
+
+
+    return value;
+}
+
+
 // ============================================================================
-// JSON ESCAPING
+// JSON ESCAPE
 // ============================================================================
 
 std::string jsonEscape(
@@ -177,26 +184,20 @@ std::string jsonEscape(
                 break;
 
             default:
-
+            {
                 if (character < 0x20)
                 {
                     output
                         << "\\u00"
-
                         << hex[
-                            (
-                                character
-                                >> 4
-                            )
+                            (character >> 4)
                             & 0x0F
                         ]
-
                         << hex[
                             character
                             & 0x0F
                         ];
                 }
-
                 else
                 {
                     output
@@ -206,6 +207,7 @@ std::string jsonEscape(
                 }
 
                 break;
+            }
         }
     }
 
@@ -215,7 +217,7 @@ std::string jsonEscape(
 
 
 // ============================================================================
-// WINDOWS ARGUMENT ESCAPING
+// WINDOWS ARGUMENT QUOTING
 // ============================================================================
 
 std::string quoteWindowsArgument(
@@ -251,7 +253,8 @@ std::string quoteWindowsArgument(
             );
 
 
-            result += '"';
+            result +=
+                '"';
 
 
             backslashes =
@@ -292,7 +295,7 @@ std::string quoteWindowsArgument(
 
 
 // ============================================================================
-// RUN COMMAND
+// EXECUTE COMMAND
 // ============================================================================
 
 ProcessResult runCommand(
@@ -317,7 +320,7 @@ ProcessResult runCommand(
     if (!pipe)
     {
         result.output =
-            "Process could not be started.";
+            "Could not start process.";
 
         return result;
     }
@@ -360,7 +363,7 @@ ProcessResult runCommand(
 
 
 // ============================================================================
-// PROGRAM CHECK
+// COMMAND DETECTION
 // ============================================================================
 
 bool commandExists(
@@ -373,14 +376,323 @@ bool commandExists(
         + " >nul 2>nul";
 
 
-    return std::system(
-        check.c_str()
-    ) == 0;
+    return
+        std::system(
+            check.c_str()
+        )
+        == 0;
 }
 
 
 // ============================================================================
-// CLAUDE CHECK
+// SIMPLE JSON STRING PARSER
+//
+// This is deliberately small. It extracts a JSON string associated with
+// a specific property and handles the common escape sequences OpenCode's
+// JSON output can contain.
+// ============================================================================
+
+std::string jsonStringValue(
+    const std::string& json,
+    const std::string& key
+)
+{
+    const std::string marker =
+        "\""
+        + key
+        + "\"";
+
+
+    std::size_t position =
+        json.find(
+            marker
+        );
+
+
+    if (position == std::string::npos)
+    {
+        return {};
+    }
+
+
+    position =
+        json.find(
+            ':',
+            position + marker.size()
+        );
+
+
+    if (position == std::string::npos)
+    {
+        return {};
+    }
+
+
+    position =
+        json.find(
+            '"',
+            position + 1
+        );
+
+
+    if (position == std::string::npos)
+    {
+        return {};
+    }
+
+
+    ++position;
+
+
+    std::string value;
+
+    bool escaped =
+        false;
+
+
+    while (position < json.size())
+    {
+        const char character =
+            json[position++];
+
+
+        if (escaped)
+        {
+            switch (character)
+            {
+                case '"':
+                    value += '"';
+                    break;
+
+                case '\\':
+                    value += '\\';
+                    break;
+
+                case '/':
+                    value += '/';
+                    break;
+
+                case 'b':
+                    value += '\b';
+                    break;
+
+                case 'f':
+                    value += '\f';
+                    break;
+
+                case 'n':
+                    value += '\n';
+                    break;
+
+                case 'r':
+                    value += '\r';
+                    break;
+
+                case 't':
+                    value += '\t';
+                    break;
+
+                default:
+                    value +=
+                        character;
+
+                    break;
+            }
+
+
+            escaped =
+                false;
+
+
+            continue;
+        }
+
+
+        if (character == '\\')
+        {
+            escaped =
+                true;
+
+            continue;
+        }
+
+
+        if (character == '"')
+        {
+            return value;
+        }
+
+
+        value +=
+            character;
+    }
+
+
+    return {};
+}
+
+
+// ============================================================================
+// JSON LINE EVENT TYPE
+// ============================================================================
+
+std::string jsonEventType(
+    const std::string& line
+)
+{
+    return jsonStringValue(
+        line,
+        "type"
+    );
+}
+
+
+// ============================================================================
+// EXTRACT OPENCODE TEXT
+//
+// OpenCode's --format json output is newline-delimited JSON.
+// We collect textual content from the structured events.
+//
+// Because CLI event schemas can evolve, this accepts several likely textual
+// field names while ignoring metadata/path/tool records.
+// ============================================================================
+
+std::string extractOpenCodeText(
+    const std::string& output
+)
+{
+    std::istringstream lines(
+        output
+    );
+
+
+    std::ostringstream collected;
+
+
+    std::string line;
+
+
+    while (
+        std::getline(
+            lines,
+            line
+        )
+    )
+    {
+        line =
+            trim(
+                line
+            );
+
+
+        if (line.empty())
+        {
+            continue;
+        }
+
+
+        // Structured output should be JSON lines.
+        //
+        // Ignore any unexpected plain terminal/log line rather than
+        // exposing it in the Mythical interface.
+
+        if (
+            line.front() != '{'
+        )
+        {
+            continue;
+        }
+
+
+        const std::string type =
+            lower(
+                jsonEventType(
+                    line
+                )
+            );
+
+
+        // Ignore obvious tool/path/metadata events.
+
+        if (
+            type.find("tool")
+            != std::string::npos
+
+            ||
+
+            type.find("file")
+            != std::string::npos
+
+            ||
+
+            type.find("path")
+            != std::string::npos
+
+            ||
+
+            type.find("step")
+            != std::string::npos
+        )
+        {
+            continue;
+        }
+
+
+        std::string text =
+            jsonStringValue(
+                line,
+                "text"
+            );
+
+
+        if (text.empty())
+        {
+            text =
+                jsonStringValue(
+                    line,
+                    "content"
+                );
+        }
+
+
+        if (text.empty())
+        {
+            text =
+                jsonStringValue(
+                    line,
+                    "message"
+                );
+        }
+
+
+        if (text.empty())
+        {
+            continue;
+        }
+
+
+        if (
+            collected.tellp() > 0
+        )
+        {
+            collected
+                << '\n';
+        }
+
+
+        collected
+            << text;
+    }
+
+
+    return trim(
+        collected.str()
+    );
+}
+
+
+// ============================================================================
+// CLAUDE STATUS
 // ============================================================================
 
 bool claudeAvailable()
@@ -395,14 +707,16 @@ bool claudeAvailable()
     }
 
 
-    return std::system(
-        "claude auth status >nul 2>nul"
-    ) == 0;
+    return
+        std::system(
+            "claude auth status >nul 2>nul"
+        )
+        == 0;
 }
 
 
 // ============================================================================
-// OPENCODE CHECK
+// OPENCODE STATUS
 // ============================================================================
 
 bool openCodeAvailable()
@@ -414,7 +728,7 @@ bool openCodeAvailable()
 
 
 // ============================================================================
-// TRY HAIKU
+// HAIKU
 // ============================================================================
 
 ProcessResult runHaiku(
@@ -425,15 +739,14 @@ ProcessResult runHaiku(
     {
         return {
             1,
-
-            "Claude Code is unavailable "
-            "or is not authenticated."
+            "Claude Code is unavailable or not authenticated."
         };
     }
 
 
-    std::string command =
+    const std::string command =
         "claude -p "
+
         + quoteWindowsArgument(
             prompt
         )
@@ -454,7 +767,7 @@ ProcessResult runHaiku(
 
 
 // ============================================================================
-// TRY BIG PICKLE
+// BIG PICKLE
 // ============================================================================
 
 ProcessResult runBigPickle(
@@ -465,120 +778,127 @@ ProcessResult runBigPickle(
     {
         return {
             1,
-
             "OpenCode is not installed."
         };
     }
 
 
-    // Big Pickle's model identifier inside OpenCode.
-    //
-    // OpenCode must already be configured/authenticated
-    // by the user. Mythical never stores provider keys.
+    // OpenCode documents --format json for newline-delimited
+    // structured output intended for scripts.
 
-
-    std::string command =
+    const std::string command =
         "opencode run "
 
-        + quoteWindowsArgument(
-            prompt
-        )
+        "--format json "
 
-        + " --model "
+        "--model "
 
         + quoteWindowsArgument(
             FallbackConfig::BIG_PICKLE_MODEL
+        )
+
+        + " "
+
+        + quoteWindowsArgument(
+            prompt
         );
 
 
-    return runCommand(
-        command
-    );
+    ProcessResult raw =
+        runCommand(
+            command
+        );
+
+
+    if (!raw.success())
+    {
+        return raw;
+    }
+
+
+    const std::string content =
+        extractOpenCodeText(
+            raw.output
+        );
+
+
+    if (content.empty())
+    {
+        return {
+            1,
+            "Big Pickle completed but no assistant text "
+            "could be extracted from OpenCode."
+        };
+    }
+
+
+    return {
+        0,
+        content
+    };
 }
 
 
 // ============================================================================
-// DETECT BILLING / AUTH FAILURE
+// PROVIDER FAILURE DETECTION
 // ============================================================================
 
-bool looksLikeUnavailableProvider(
+bool looksLikeProviderFailure(
     const std::string& output
 )
 {
-    const std::string lower =
-        [&output]()
-        {
-            std::string result =
-                output;
-
-
-            for (char& character : result)
-            {
-                if (
-                    character >= 'A'
-                    &&
-                    character <= 'Z'
-                )
-                {
-                    character =
-                        static_cast<char>(
-                            character
-                            - 'A'
-                            + 'a'
-                        );
-                }
-            }
-
-
-            return result;
-        }();
+    const std::string value =
+        lower(
+            output
+        );
 
 
     return
-        lower.find(
+
+        value.find(
             "credit balance is too low"
         )
         != std::string::npos
 
         ||
 
-        lower.find(
+        value.find(
             "not authenticated"
         )
         != std::string::npos
 
         ||
 
-        lower.find(
+        value.find(
             "authentication"
         )
         != std::string::npos
 
         ||
 
-        lower.find(
+        value.find(
             "unauthorized"
         )
         != std::string::npos
 
         ||
 
-        lower.find(
-            "model not available"
+        value.find(
+            "model unavailable"
         )
         != std::string::npos
 
         ||
 
-        lower.find(
-            "model unavailable"
+        value.find(
+            "model not available"
         )
         != std::string::npos;
 }
 
 
 // ============================================================================
-// FALLBACK ENGINE
+// FALLBACK ROUTING
 // ============================================================================
 
 FallbackResult runFallback(
@@ -586,10 +906,10 @@ FallbackResult runFallback(
 )
 {
     // ========================================================================
-    // 1. HAIKU
+    // HAIKU 5.5
     // ========================================================================
 
-    ProcessResult haiku =
+    const ProcessResult haiku =
         runHaiku(
             prompt
         );
@@ -598,9 +918,6 @@ FallbackResult runFallback(
     if (haiku.success())
     {
         return {
-
-            true,
-
             true,
 
             "Claude Haiku 5.5",
@@ -608,7 +925,6 @@ FallbackResult runFallback(
             haiku.output,
 
             {}
-
         };
     }
 
@@ -619,23 +935,23 @@ FallbackResult runFallback(
 
 
     if (
-        looksLikeUnavailableProvider(
+        looksLikeProviderFailure(
             haiku.output
         )
     )
     {
         std::cerr
-            << "[Fallback] Claude provider "
-            << "cannot complete the request."
+            << "[Fallback] Claude provider cannot "
+            << "complete the request."
             << std::endl;
     }
 
 
     // ========================================================================
-    // 2. BIG PICKLE
+    // BIG PICKLE
     // ========================================================================
 
-    ProcessResult pickle =
+    const ProcessResult pickle =
         runBigPickle(
             prompt
         );
@@ -644,9 +960,6 @@ FallbackResult runFallback(
     if (pickle.success())
     {
         return {
-
-            true,
-
             true,
 
             "Big Pickle",
@@ -654,7 +967,6 @@ FallbackResult runFallback(
             pickle.output,
 
             {}
-
         };
     }
 
@@ -665,7 +977,7 @@ FallbackResult runFallback(
 
 
     // ========================================================================
-    // ALL BACKENDS FAILED
+    // NOTHING WORKED
     // ========================================================================
 
     std::string error =
@@ -689,23 +1001,19 @@ FallbackResult runFallback(
 
 
     return {
-
         false,
-
-        true,
 
         "none",
 
         {},
 
         error
-
     };
 }
 
 
 // ============================================================================
-// JSON OUTPUT
+// RETURN RESULT TO MYTHICALBRG
 // ============================================================================
 
 void printResult(
@@ -715,6 +1023,7 @@ void printResult(
     if (result.success)
     {
         std::cout
+
             << "{"
 
             << "\"success\":true,"
@@ -729,11 +1038,12 @@ void printResult(
 
             << "\"content\":\""
             << jsonEscape(
-                result.output
+                result.content
             )
             << "\""
 
             << "}"
+
             << std::endl;
 
 
@@ -742,6 +1052,7 @@ void printResult(
 
 
     std::cout
+
         << "{"
 
         << "\"success\":false,"
@@ -761,6 +1072,7 @@ void printResult(
         << "\""
 
         << "}"
+
         << std::endl;
 }
 
@@ -772,6 +1084,7 @@ void printResult(
 void printStatus()
 {
     std::cout
+
         << "{"
 
         << "\"haiku\":"
@@ -780,6 +1093,7 @@ void printStatus()
                 ? "true"
                 : "false"
         )
+
         << ","
 
         << "\"bigPickle\":"
@@ -790,6 +1104,7 @@ void printStatus()
         )
 
         << "}"
+
         << std::endl;
 }
 
@@ -820,12 +1135,13 @@ int main(
         {
             printStatus();
 
+
             return 0;
         }
 
 
         // --------------------------------------------------------------------
-        // PROMPT REQUIRED
+        // REQUIRE PROMPT
         // --------------------------------------------------------------------
 
         if (argc < 2)
@@ -841,7 +1157,7 @@ int main(
 
 
         // --------------------------------------------------------------------
-        // BUILD PROMPT FROM ALL ARGUMENTS
+        // COMBINE ARGUMENTS
         // --------------------------------------------------------------------
 
         std::ostringstream prompt;
@@ -855,7 +1171,8 @@ int main(
         {
             if (index > 1)
             {
-                prompt << ' ';
+                prompt
+                    << ' ';
             }
 
 
@@ -865,7 +1182,7 @@ int main(
 
 
         // --------------------------------------------------------------------
-        // RUN FALLBACK
+        // FALLBACK
         // --------------------------------------------------------------------
 
         const FallbackResult result =
@@ -879,9 +1196,10 @@ int main(
         );
 
 
-        return result.success
-            ? 0
-            : 1;
+        return
+            result.success
+                ? 0
+                : 1;
     }
 
 
@@ -890,16 +1208,23 @@ int main(
     )
     {
         std::cout
+
             << "{"
+
             << "\"success\":false,"
+
             << "\"fallback\":true,"
+
             << "\"backend\":\"none\","
+
             << "\"error\":\""
             << jsonEscape(
                 error.what()
             )
             << "\""
+
             << "}"
+
             << std::endl;
 
 
@@ -910,12 +1235,19 @@ int main(
     catch (...)
     {
         std::cout
+
             << "{"
+
             << "\"success\":false,"
+
             << "\"fallback\":true,"
+
             << "\"backend\":\"none\","
+
             << "\"error\":\"Unexpected fallback error.\""
+
             << "}"
+
             << std::endl;
 
 
