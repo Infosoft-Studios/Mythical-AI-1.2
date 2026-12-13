@@ -49,10 +49,60 @@ jobs:
 
 
       # ============================================================
-      # COMPILE MYTHICAL GLOBAL CONNECTOR
+      # VERIFY SOURCE FILES
+      # ============================================================
+
+      - name: Verify Mythical source files
+        shell: pwsh
+        run: |
+          $SourceFiles = @(
+              "MythicalAI.cpp",
+              "mythicalbrg.cpp",
+              "_fallback/fallback.cpp",
+              "interface/interface.html"
+          )
+
+          foreach ($File in $SourceFiles) {
+
+              if (-not (Test-Path $File)) {
+
+                  throw "Required source file missing: $File"
+
+              }
+
+          }
+
+          Write-Host "All Mythical source files found."
+
+
+      # ============================================================
+      # COMPILE FALLBACK ENGINE
+      #
+      # Output:
+      #
+      # build/MythicalAI/mythicalfallback.exe
+      #
+      # Fallback chain:
+      #
+      # Haiku 5.5
+      #    ↓ failure
+      # Big Pickle
+      # ============================================================
+
+      - name: Compile Mythical fallback engine
+        shell: cmd
+        run: >
+          cl /std:c++17 /EHsc /O2
+          _fallback\fallback.cpp
+          /Fe:build\MythicalAI\mythicalfallback.exe
+
+
+      # ============================================================
+      # COMPILE GLOBAL CONNECTOR
       #
       # ws2_32.lib:
-      #   Winsock / localhost server
+      #
+      # localhost HTTP server
       # ============================================================
 
       - name: Compile Mythical Global Connector
@@ -65,16 +115,11 @@ jobs:
 
 
       # ============================================================
-      # COMPILE MYTHICAL AI LAUNCHER
+      # COMPILE MYTHICAL AI
       #
-      # user32.lib:
-      #   MessageBoxA
-      #
-      # shell32.lib:
-      #   ShellExecute
-      #
-      # ws2_32.lib:
-      #   check 127.0.0.1:17841
+      # user32.lib  -> MessageBoxA
+      # shell32.lib -> ShellExecute
+      # ws2_32.lib  -> connector availability check
       # ============================================================
 
       - name: Compile Mythical AI
@@ -97,14 +142,11 @@ jobs:
       - name: Copy Mythical interface
         shell: pwsh
         run: |
-          if (-not (Test-Path "interface/interface.html")) {
-              throw "interface/interface.html does not exist."
-          }
-
           Copy-Item `
               -Path "interface" `
               -Destination "build/MythicalAI/interface" `
-              -Recurse
+              -Recurse `
+              -Force
 
 
       # ============================================================
@@ -114,14 +156,16 @@ jobs:
       - name: Copy Mythical models
         shell: pwsh
         run: |
-          if (-not (Test-Path "models")) {
-              throw "models directory does not exist."
-          }
 
-          Copy-Item `
-              -Path "models" `
-              -Destination "build/MythicalAI/models" `
-              -Recurse
+          if (Test-Path "models") {
+
+              Copy-Item `
+                  -Path "models" `
+                  -Destination "build/MythicalAI/models" `
+                  -Recurse `
+                  -Force
+
+          }
 
 
       # ============================================================
@@ -131,18 +175,26 @@ jobs:
       - name: Copy Mythical MCP
         shell: pwsh
         run: |
+
           if (Test-Path "mcp") {
+
               Copy-Item `
                   -Path "mcp" `
                   -Destination "build/MythicalAI/mcp" `
-                  -Recurse
+                  -Recurse `
+                  -Force
+
           }
 
+
           if (Test-Path "roblox") {
+
               Copy-Item `
                   -Path "roblox" `
                   -Destination "build/MythicalAI/roblox" `
-                  -Recurse
+                  -Recurse `
+                  -Force
+
           }
 
 
@@ -153,43 +205,65 @@ jobs:
       - name: Copy documentation
         shell: pwsh
         run: |
+
           if (Test-Path "README.md") {
+
               Copy-Item `
                   "README.md" `
-                  "build/MythicalAI/README.md"
+                  "build/MythicalAI/README.md" `
+                  -Force
+
           }
+
 
           if (Test-Path "LICENSE") {
+
               Copy-Item `
                   "LICENSE" `
-                  "build/MythicalAI/LICENSE"
+                  "build/MythicalAI/LICENSE" `
+                  -Force
+
           }
 
 
       # ============================================================
-      # VERIFY RUNTIME BUILD
+      # VERIFY FULL RUNTIME
       # ============================================================
 
-      - name: Verify Mythical AI runtime
+      - name: Verify Mythical runtime
         shell: pwsh
         run: |
+
           $RequiredFiles = @(
+
               "build/MythicalAI/MythicalAI.exe",
+
               "build/MythicalAI/mythicalbrg.exe",
+
+              "build/MythicalAI/mythicalfallback.exe",
+
               "build/MythicalAI/interface/interface.html"
+
           )
 
+
           foreach ($File in $RequiredFiles) {
+
               if (-not (Test-Path $File)) {
-                  throw "Required Mythical AI file missing: $File"
+
+                  throw "Runtime file missing: $File"
+
               }
+
           }
+
 
           Write-Host ""
           Write-Host "=========================================="
-          Write-Host "      MYTHICAL RUNTIME COMPILED"
+          Write-Host "     MYTHICAL AI RUNTIME COMPILED"
           Write-Host "=========================================="
           Write-Host ""
+
 
           Get-ChildItem `
               "build/MythicalAI" `
@@ -197,37 +271,52 @@ jobs:
 
 
       # ============================================================
-      # VERIFY WIX FILES
+      # VERIFY WIX CONFIGURATION
       # ============================================================
 
       - name: Verify WiX installer files
         shell: pwsh
         run: |
-          if (-not (Test-Path "installer/MythicalAI.wixproj")) {
+
+          if (-not (
+              Test-Path "installer/MythicalAI.wixproj"
+          )) {
+
               throw "installer/MythicalAI.wixproj is missing."
+
           }
 
-          if (-not (Test-Path "installer/Package.wxs")) {
+
+          if (-not (
+              Test-Path "installer/Package.wxs"
+          )) {
+
               throw "installer/Package.wxs is missing."
+
           }
+
 
           Write-Host "WiX configuration found."
 
 
       # ============================================================
-      # CLEAN RELEASE OUTPUT
+      # CLEAN RELEASE DIRECTORY
       # ============================================================
 
       - name: Clean release directory
         shell: pwsh
         run: |
+
           if (Test-Path "release") {
+
               Remove-Item `
                   "release/*" `
                   -Recurse `
                   -Force `
                   -ErrorAction SilentlyContinue
+
           }
+
 
           New-Item `
               -ItemType Directory `
@@ -242,21 +331,28 @@ jobs:
       - name: Build Mythical AI MSI
         shell: pwsh
         run: |
+
           Write-Host ""
           Write-Host "Building Mythical AI MSI..."
           Write-Host ""
+
 
           dotnet build `
               "installer/MythicalAI.wixproj" `
               --configuration Release
 
+
           if ($LASTEXITCODE -ne 0) {
+
               throw "WiX build failed with exit code $LASTEXITCODE"
+
           }
+
 
           Write-Host ""
           Write-Host "WiX build completed."
           Write-Host ""
+
 
           Get-ChildItem `
               "release" `
@@ -271,52 +367,69 @@ jobs:
       - name: Locate Mythical AI MSI
         shell: pwsh
         run: |
-          $ExpectedMsi = "release/MythicalAI-1.2.msi"
+
+          $ExpectedMsi =
+              "release/MythicalAI-1.2.msi"
+
 
           Write-Host ""
-          Write-Host "Looking for:"
+          Write-Host "Looking for Mythical installer:"
           Write-Host $ExpectedMsi
           Write-Host ""
 
-          if (-not (Test-Path $ExpectedMsi)) {
+
+          if (-not (
+              Test-Path $ExpectedMsi
+          )) {
 
               Write-Host "Expected MSI was not found."
-              Write-Host ""
 
+              Write-Host ""
               Write-Host "Release directory:"
+
 
               Get-ChildItem `
                   "release" `
                   -Recurse `
                   -ErrorAction SilentlyContinue |
                   ForEach-Object {
+
                       Write-Host $_.FullName
+
                   }
+
 
               Write-Host ""
               Write-Host "Available MSI / WixPDB files:"
+
 
               Get-ChildItem `
                   "." `
                   -Recurse `
                   -ErrorAction SilentlyContinue |
                   Where-Object {
+
                       $_.Extension -eq ".msi" -or
                       $_.Extension -eq ".wixpdb"
+
                   } |
                   ForEach-Object {
+
                       Write-Host $_.FullName
+
                   }
 
+
               throw "Expected MSI was not found at $ExpectedMsi"
+
           }
+
 
           Write-Host ""
           Write-Host "=========================================="
-          Write-Host "       MYTHICAL AI MSI FOUND"
+          Write-Host "        MYTHICAL AI MSI FOUND"
           Write-Host "=========================================="
           Write-Host ""
-          Write-Host $ExpectedMsi
 
 
       # ============================================================
@@ -326,8 +439,10 @@ jobs:
       - name: Verify Mythical AI installer
         shell: pwsh
         run: |
-          $Installer = Get-Item `
-              "release/MythicalAI-1.2.msi"
+
+          $Installer =
+              Get-Item "release/MythicalAI-1.2.msi"
+
 
           Write-Host ""
           Write-Host "=========================================="
@@ -339,6 +454,7 @@ jobs:
           Write-Host $Installer.FullName
 
           Write-Host ""
+
           Write-Host "Size:"
           Write-Host $Installer.Length
           Write-Host "bytes"
@@ -351,8 +467,11 @@ jobs:
       - name: Upload Mythical AI portable build
         uses: actions/upload-artifact@v4
         with:
+
           name: MythicalAI-1.2-Windows-Portable
+
           path: build/MythicalAI/
+
           if-no-files-found: error
 
 
@@ -363,6 +482,9 @@ jobs:
       - name: Upload Mythical AI MSI
         uses: actions/upload-artifact@v4
         with:
+
           name: MythicalAI-1.2-Windows-Installer
+
           path: release/MythicalAI-1.2.msi
-          if-no-files-found: error
+
+          if-no-files-found: error    

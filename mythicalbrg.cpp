@@ -4,25 +4,33 @@
 //
 // Windows-only connector for Mythical AI 1.2.
 //
-// Features:
-//   - Serves interface/interface.html on localhost.
-//   - Provides a JSON status endpoint.
-//   - Routes prompts to Freyku and Xire.
-//   - Preserves direct terminal/command-line usage.
+// Primary routes:
 //
-// Server:
+//   Freyku -> Claude Fable 5.2
+//   Xire   -> Claude Opus 5.5
+//
+// Fallback route:
+//
+//   Primary Claude model
+//          |
+//          v
+//   mythicalfallback.exe
+//          |
+//          +--> Claude Haiku 5.5
+//          |
+//          +--> Big Pickle through OpenCode
+//
+// Local server:
+//
 //   http://127.0.0.1:17841
 //
 // Endpoints:
+//
 //   GET  /
 //   GET  /index.html
 //   GET  /status
 //   POST /message
 //   OPTIONS *
-//
-// Model routing:
-//   Freyku -> claude-fable-5-2
-//   Xire   -> claude-opus-5-5
 // ============================================================================
 
 #define WIN32_LEAN_AND_MEAN
@@ -71,13 +79,16 @@ namespace MythicalConfig
     constexpr const char* XIRE_MODEL =
         "claude-opus-5-5";
 
+    constexpr const char* FALLBACK_EXECUTABLE =
+        "mythicalfallback.exe";
+
     constexpr std::size_t MAX_REQUEST_SIZE =
         1024 * 1024;
 }
 
 
 // ============================================================================
-// PROCESS RESULT
+// RESULTS
 // ============================================================================
 
 struct ProcessResult
@@ -89,6 +100,18 @@ struct ProcessResult
     {
         return exitCode == 0;
     }
+};
+
+
+struct RoutingResult
+{
+    bool succeeded = false;
+    bool usedFallback = false;
+
+    std::string requestedModel;
+    std::string backend;
+    std::string content;
+    std::string error;
 };
 
 
@@ -191,6 +214,21 @@ fs::path getInterfacePath()
     return root /
         "interface" /
         "interface.html";
+}
+
+
+fs::path getFallbackPath()
+{
+    const fs::path root =
+        getExecutableDirectory();
+
+    if (root.empty())
+    {
+        return {};
+    }
+
+    return root /
+        MythicalConfig::FALLBACK_EXECUTABLE;
 }
 
 
@@ -406,8 +444,78 @@ std::string jsonStringValue(
 }
 
 
+bool jsonBooleanValue(
+    const std::string& json,
+    const std::string& key,
+    bool defaultValue = false
+)
+{
+    const std::string marker =
+        "\"" + key + "\"";
+
+    std::size_t position =
+        json.find(
+            marker
+        );
+
+    if (position == std::string::npos)
+    {
+        return defaultValue;
+    }
+
+    position =
+        json.find(
+            ':',
+            position + marker.size()
+        );
+
+    if (position == std::string::npos)
+    {
+        return defaultValue;
+    }
+
+    ++position;
+
+    while (
+        position < json.size() &&
+        std::isspace(
+            static_cast<unsigned char>(
+                json[position]
+            )
+        )
+    )
+    {
+        ++position;
+    }
+
+    if (
+        json.compare(
+            position,
+            4,
+            "true"
+        ) == 0
+    )
+    {
+        return true;
+    }
+
+    if (
+        json.compare(
+            position,
+            5,
+            "false"
+        ) == 0
+    )
+    {
+        return false;
+    }
+
+    return defaultValue;
+}
+
+
 // ============================================================================
-// COMMAND ARGUMENT ESCAPING
+// WINDOWS COMMAND ARGUMENT
 // ============================================================================
 
 std::string quoteWindowsArgument(
@@ -469,13 +577,19 @@ std::string quoteWindowsArgument(
 // ============================================================================
 
 ProcessResult runCommand(
-    const std::string& command
+    const std::string& command,
+    bool captureStandardError = true
 )
 {
     ProcessResult result;
 
     const std::string finalCommand =
-        command + " 2>&1";
+        command +
+        (
+            captureStandardError
+                ? " 2>&1"
+                : " 2>nul"
+        );
 
     FILE* pipe =
         _popen(
@@ -522,7 +636,26 @@ ProcessResult runCommand(
 
 
 // ============================================================================
-// CLAUDE CODE CONNECTOR
+// COMMAND AVAILABILITY
+// ============================================================================
+
+bool commandExists(
+    const std::string& command
+)
+{
+    const std::string check =
+        "where "
+        + command
+        + " >nul 2>nul";
+
+    return std::system(
+        check.c_str()
+    ) == 0;
+}
+
+
+// ============================================================================
+// CLAUDE CONNECTOR
 // ============================================================================
 
 class ClaudeConnector
@@ -531,9 +664,9 @@ public:
 
     bool installed() const
     {
-        return std::system(
-            "where claude >nul 2>nul"
-        ) == 0;
+        return commandExists(
+            "claude"
+        );
     }
 
 
@@ -554,16 +687,8 @@ public:
     {
         if (!installed())
         {
-            std::cerr
-                << "[Mythical] Claude Code is not installed."
-                << std::endl;
-
             return false;
         }
-
-        std::cout
-            << "[Mythical] Starting Claude authentication..."
-            << std::endl;
 
         const int result =
             std::system(
@@ -587,8 +712,7 @@ public:
         {
             return {
                 1,
-                "Claude Code is not installed. "
-                "Install Claude Code before using Mythical."
+                "Claude Code is not installed."
             };
         }
 
@@ -597,7 +721,7 @@ public:
             return {
                 1,
                 "Claude Code is not authenticated. "
-                "Open a terminal and run: claude auth login"
+                "Run: claude auth login"
             };
         }
 
@@ -628,7 +752,131 @@ public:
 
 
 // ============================================================================
-// MODEL ROUTER
+// FALLBACK CONNECTOR
+// ============================================================================
+
+class FallbackConnector
+{
+public:
+
+    bool installed() const
+    {
+        const fs::path executable =
+            getFallbackPath();
+
+        return (
+            !executable.empty() &&
+            fs::exists(executable)
+        );
+    }
+
+
+    RoutingResult generate(
+        const std::string& requestedModel,
+        const std::string& prompt
+    ) const
+    {
+        RoutingResult result;
+
+        result.requestedModel =
+            requestedModel;
+
+        result.usedFallback =
+            true;
+
+        if (!installed())
+        {
+            result.error =
+                "Mythical's fallback executable is missing.";
+
+            return result;
+        }
+
+        const fs::path executable =
+            getFallbackPath();
+
+        const std::string command =
+            quoteWindowsArgument(
+                executable.string()
+            )
+            + " "
+            + quoteWindowsArgument(
+                prompt
+            );
+
+        // fallback.cpp writes JSON to stdout and diagnostic
+        // text to stderr. Suppress stderr here so the JSON
+        // result remains parseable.
+
+        const ProcessResult process =
+            runCommand(
+                command,
+                false
+            );
+
+        const bool succeeded =
+            jsonBooleanValue(
+                process.output,
+                "success",
+                false
+            );
+
+        result.succeeded =
+            succeeded;
+
+        result.backend =
+            jsonStringValue(
+                process.output,
+                "backend"
+            );
+
+        if (succeeded)
+        {
+            result.content =
+                jsonStringValue(
+                    process.output,
+                    "content"
+                );
+
+            if (result.backend.empty())
+            {
+                result.backend =
+                    "Fallback backend";
+            }
+
+            if (result.content.empty())
+            {
+                result.succeeded =
+                    false;
+
+                result.error =
+                    "The fallback backend returned no content.";
+            }
+
+            return result;
+        }
+
+        result.error =
+            jsonStringValue(
+                process.output,
+                "error"
+            );
+
+        if (result.error.empty())
+        {
+            result.error =
+                process.output.empty()
+                    ? "The Mythical fallback system failed."
+                    : process.output;
+        }
+
+        return result;
+    }
+};
+
+
+// ============================================================================
+// MYTHICAL ROUTER
 // ============================================================================
 
 class MythicalRouter
@@ -636,76 +884,150 @@ class MythicalRouter
 private:
 
     ClaudeConnector claude;
+    FallbackConnector fallback;
+
+
+    std::string createPrompt(
+        const std::string& requestedModel,
+        const std::string& userMessage
+    ) const
+    {
+        if (requestedModel == "freyku")
+        {
+            return
+                "You are Freyku, a model interface in the "
+                "Mythical AI family created by Infosoft. "
+                "Be precise, practical and strong at reasoning, "
+                "software engineering, Roblox development, game "
+                "development and debugging.\n\n"
+                "User message:\n"
+                + userMessage;
+        }
+
+        return
+            "You are Xire, a model interface in the "
+            "Mythical AI family created by Infosoft. "
+            "Focus on deep reasoning, complex programming, "
+            "debugging, architecture and technical work.\n\n"
+            "User message:\n"
+            + userMessage;
+    }
 
 
 public:
 
-    ProcessResult generate(
+    RoutingResult generate(
         const std::string& requestedModel,
         std::string effort,
         const std::string& userMessage
     )
     {
+        RoutingResult result;
+
+        result.requestedModel =
+            requestedModel;
+
         if (trim(userMessage).empty())
         {
-            return {
-                1,
-                "Message cannot be empty."
-            };
+            result.error =
+                "Message cannot be empty.";
+
+            return result;
         }
+
+        std::string primaryModel;
 
         if (requestedModel == "freyku")
         {
+            primaryModel =
+                MythicalConfig::FREYKU_MODEL;
+
             if (effort.empty())
             {
                 effort =
                     "high";
             }
-
-            const std::string prompt =
-                "You are Freyku, a model interface in the "
-                "Mythical AI family created by Infosoft. "
-                "Be precise, practical and capable at reasoning, "
-                "software engineering, Roblox development, "
-                "game development and debugging.\n\n"
-                "User message:\n"
-                + userMessage;
-
-            return claude.generate(
-                MythicalConfig::FREYKU_MODEL,
-                effort,
-                prompt
-            );
         }
-
-        if (requestedModel == "xire")
+        else if (requestedModel == "xire")
         {
+            primaryModel =
+                MythicalConfig::XIRE_MODEL;
+
             if (effort.empty())
             {
                 effort =
                     "medium";
             }
+        }
+        else
+        {
+            result.error =
+                "Unknown Mythical model: "
+                + requestedModel;
 
-            const std::string prompt =
-                "You are Xire, a model interface in the "
-                "Mythical AI family created by Infosoft. "
-                "Focus on deep reasoning, complex programming, "
-                "debugging, architecture and technical work.\n\n"
-                "User message:\n"
-                + userMessage;
+            return result;
+        }
 
-            return claude.generate(
-                MythicalConfig::XIRE_MODEL,
+        const std::string prompt =
+            createPrompt(
+                requestedModel,
+                userMessage
+            );
+
+        // --------------------------------------------------------------------
+        // PRIMARY CLAUDE MODEL
+        // --------------------------------------------------------------------
+
+        const ProcessResult primary =
+            claude.generate(
+                primaryModel,
                 effort,
                 prompt
             );
+
+        if (primary.success())
+        {
+            result.succeeded =
+                true;
+
+            result.usedFallback =
+                false;
+
+            result.backend =
+                primaryModel;
+
+            result.content =
+                primary.output;
+
+            return result;
         }
 
-        return {
-            1,
-            "Unknown Mythical model: "
-            + requestedModel
-        };
+        // --------------------------------------------------------------------
+        // FALLBACK CHAIN
+        //
+        // mythicalfallback.exe:
+        //   1. Haiku 5.5
+        //   2. Big Pickle
+        // --------------------------------------------------------------------
+
+        RoutingResult fallbackResult =
+            fallback.generate(
+                requestedModel,
+                prompt
+            );
+
+        if (fallbackResult.succeeded)
+        {
+            return fallbackResult;
+        }
+
+        result.error =
+            "The primary model failed:\n"
+            + primary.output
+            + "\n\nThe fallback system failed:\n"
+            + fallbackResult.error;
+
+        return result;
     }
 
 
@@ -718,6 +1040,12 @@ public:
     bool claudeAuthenticated() const
     {
         return claude.authenticated();
+    }
+
+
+    bool fallbackInstalled() const
+    {
+        return fallback.installed();
     }
 
 
@@ -757,7 +1085,6 @@ std::string createHttpResponse(
         << "\r\n"
 
         << "Cache-Control: no-store\r\n"
-
         << "X-Content-Type-Options: nosniff\r\n"
 
         << "Access-Control-Allow-Origin: "
@@ -789,21 +1116,20 @@ bool sendAll(
 
     while (totalSent < response.size())
     {
-        const int remaining =
-            static_cast<int>(
-                response.size() -
-                totalSent
-            );
-
         const int sent =
             send(
                 client,
                 response.data() + totalSent,
-                remaining,
+                static_cast<int>(
+                    response.size() - totalSent
+                ),
                 0
             );
 
-        if (sent == SOCKET_ERROR || sent == 0)
+        if (
+            sent == SOCKET_ERROR ||
+            sent == 0
+        )
         {
             return false;
         }
@@ -873,7 +1199,7 @@ std::size_t getContentLength(
 
 
 // ============================================================================
-// LOCAL HTTP SERVER
+// LOCAL SERVER
 // ============================================================================
 
 class LocalServer
@@ -924,10 +1250,6 @@ public:
 
         if (serverSocket == INVALID_SOCKET)
         {
-            std::cerr
-                << "[Mythical] The server socket could not be created."
-                << std::endl;
-
             WSACleanup();
 
             return false;
@@ -964,10 +1286,6 @@ public:
             ) != 1
         )
         {
-            std::cerr
-                << "[Mythical] Invalid binding address."
-                << std::endl;
-
             closesocket(
                 serverSocket
             );
@@ -991,11 +1309,9 @@ public:
         )
         {
             std::cerr
-                << "[Mythical] Could not bind to "
-                << MythicalConfig::HOST
-                << ':'
+                << "[Mythical] Port "
                 << MythicalConfig::PORT
-                << ". Mythical may already be running."
+                << " is unavailable."
                 << std::endl;
 
             closesocket(
@@ -1017,10 +1333,6 @@ public:
             ) == SOCKET_ERROR
         )
         {
-            std::cerr
-                << "[Mythical] The connector could not listen."
-                << std::endl;
-
             closesocket(
                 serverSocket
             );
@@ -1037,11 +1349,7 @@ public:
             true;
 
         std::cout
-            << "[Mythical] Global connector running."
-            << std::endl;
-
-        std::cout
-            << "[Mythical] Interface: http://"
+            << "[Mythical] Global connector running at http://"
             << MythicalConfig::HOST
             << ':'
             << MythicalConfig::PORT
@@ -1059,13 +1367,6 @@ public:
 
             if (client == INVALID_SOCKET)
             {
-                if (running)
-                {
-                    std::cerr
-                        << "[Mythical] A connection could not be accepted."
-                        << std::endl;
-                }
-
                 break;
             }
 
@@ -1111,6 +1412,21 @@ public:
 
 private:
 
+    void closeClient(
+        SOCKET client
+    )
+    {
+        shutdown(
+            client,
+            SD_BOTH
+        );
+
+        closesocket(
+            client
+        );
+    }
+
+
     void sendResponse(
         SOCKET client,
         int status,
@@ -1119,17 +1435,14 @@ private:
         const std::string& contentType
     )
     {
-        const std::string response =
+        sendAll(
+            client,
             createHttpResponse(
                 status,
                 statusText,
                 body,
                 contentType
-            );
-
-        sendAll(
-            client,
-            response
+            )
         );
     }
 
@@ -1151,27 +1464,11 @@ private:
     }
 
 
-    void closeClient(
-        SOCKET client
-    )
-    {
-        shutdown(
-            client,
-            SD_BOTH
-        );
-
-        closesocket(
-            client
-        );
-    }
-
-
     void handleClient(
         SOCKET client
     )
     {
         std::string request;
-
         std::array<char, 8192> buffer{};
 
         while (
@@ -1244,25 +1541,6 @@ private:
                 headers
             );
 
-        if (
-            contentLength >
-            MythicalConfig::MAX_REQUEST_SIZE
-        )
-        {
-            sendJson(
-                client,
-                413,
-                "Payload Too Large",
-                R"({"error":"Request is too large."})"
-            );
-
-            closeClient(
-                client
-            );
-
-            return;
-        }
-
         while (body.size() < contentLength)
         {
             const int received =
@@ -1314,14 +1592,11 @@ private:
                 "\r\n"
             );
 
-        const std::string requestLine =
+        std::istringstream parser(
             headers.substr(
                 0,
                 requestLineEnd
-            );
-
-        std::istringstream parser(
-            requestLine
+            )
         );
 
         std::string method;
@@ -1347,9 +1622,7 @@ private:
                 );
         }
 
-        // ========================================================
         // OPTIONS
-        // ========================================================
 
         if (method == "OPTIONS")
         {
@@ -1368,10 +1641,7 @@ private:
             return;
         }
 
-        // ========================================================
-        // GET /
-        // GET /index.html
-        // ========================================================
+        // INTERFACE
 
         if (
             method == "GET" &&
@@ -1391,33 +1661,24 @@ private:
 
             if (html.empty())
             {
-                const std::string error =
-                    "Mythical could not load its interface.\n\n"
-                    "Expected file:\n"
-                    + interfacePath.string();
-
                 sendResponse(
                     client,
                     500,
                     "Internal Server Error",
-                    error,
+                    "Mythical could not load interface/interface.html.",
                     "text/plain; charset=utf-8"
                 );
-
-                closeClient(
-                    client
-                );
-
-                return;
             }
-
-            sendResponse(
-                client,
-                200,
-                "OK",
-                html,
-                "text/html; charset=utf-8"
-            );
+            else
+            {
+                sendResponse(
+                    client,
+                    200,
+                    "OK",
+                    html,
+                    "text/html; charset=utf-8"
+                );
+            }
 
             closeClient(
                 client
@@ -1426,21 +1687,13 @@ private:
             return;
         }
 
-        // ========================================================
-        // GET /status
-        // ========================================================
+        // STATUS
 
         if (
             method == "GET" &&
             path == "/status"
         )
         {
-            const bool installed =
-                router.claudeInstalled();
-
-            const bool authenticated =
-                router.claudeAuthenticated();
-
             const std::string response =
                 std::string("{")
                 + "\"connected\":true,"
@@ -1449,14 +1702,21 @@ private:
                 + "\","
                 + "\"claudeInstalled\":"
                 + (
-                    installed
+                    router.claudeInstalled()
                         ? "true"
                         : "false"
                 )
                 + ","
                 + "\"claudeAuthenticated\":"
                 + (
-                    authenticated
+                    router.claudeAuthenticated()
+                        ? "true"
+                        : "false"
+                )
+                + ","
+                + "\"fallbackInstalled\":"
+                + (
+                    router.fallbackInstalled()
                         ? "true"
                         : "false"
                 )
@@ -1483,9 +1743,7 @@ private:
             return;
         }
 
-        // ========================================================
-        // POST /message
-        // ========================================================
+        // MESSAGE
 
         if (
             method == "POST" &&
@@ -1529,21 +1787,28 @@ private:
                 return;
             }
 
-            ProcessResult result =
+            const RoutingResult result =
                 router.generate(
                     selectedModel,
                     selectedEffort,
                     userMessage
                 );
 
-            if (!result.success())
+            if (!result.succeeded)
             {
                 const std::string response =
                     "{\"error\":\""
                     + jsonEscape(
-                        result.output
+                        result.error
                     )
-                    + "\"}";
+                    + "\","
+                    + "\"model\":\""
+                    + jsonEscape(
+                        selectedModel
+                    )
+                    + "\","
+                    + "\"fallbackAttempted\":true"
+                    + "}";
 
                 sendJson(
                     client,
@@ -1562,14 +1827,26 @@ private:
             const std::string response =
                 "{\"content\":\""
                 + jsonEscape(
-                    result.output
+                    result.content
                 )
                 + "\","
                 + "\"model\":\""
                 + jsonEscape(
                     selectedModel
                 )
-                + "\"}";
+                + "\","
+                + "\"backend\":\""
+                + jsonEscape(
+                    result.backend
+                )
+                + "\","
+                + "\"fallback\":"
+                + (
+                    result.usedFallback
+                        ? "true"
+                        : "false"
+                )
+                + "}";
 
             sendJson(
                 client,
@@ -1584,10 +1861,6 @@ private:
 
             return;
         }
-
-        // ========================================================
-        // 404
-        // ========================================================
 
         sendJson(
             client,
@@ -1632,11 +1905,19 @@ void printStatus(
         )
         << '\n'
 
-        << "Freyku backend: "
+        << "Fallback executable: "
+        << (
+            router.fallbackInstalled()
+                ? "Installed"
+                : "Missing"
+        )
+        << '\n'
+
+        << "Freyku primary: "
         << MythicalConfig::FREYKU_MODEL
         << '\n'
 
-        << "Xire backend: "
+        << "Xire primary: "
         << MythicalConfig::XIRE_MODEL
         << '\n'
 
@@ -1649,7 +1930,7 @@ void printStatus(
 
 
 // ============================================================================
-// INTERACTIVE TERMINAL MODE
+// TERMINAL MODE
 // ============================================================================
 
 int interactiveMode()
@@ -1729,63 +2010,74 @@ int interactiveMode()
                 : 1;
         }
 
-        const std::string freykuPrefix =
-            "freyku ";
+        std::string selectedModel;
+        std::string message;
 
         if (
             input.rfind(
-                freykuPrefix,
+                "freyku ",
                 0
             ) == 0
         )
         {
-            ProcessResult result =
-                router.generate(
-                    "freyku",
-                    "high",
-                    input.substr(
-                        freykuPrefix.size()
-                    )
-                );
+            selectedModel =
+                "freyku";
 
-            std::cout
-                << "\nFreyku > "
-                << result.output
-                << "\n\n";
-
-            continue;
+            message =
+                input.substr(7);
         }
-
-        const std::string xirePrefix =
-            "xire ";
-
-        if (
+        else if (
             input.rfind(
-                xirePrefix,
+                "xire ",
                 0
             ) == 0
         )
         {
-            ProcessResult result =
-                router.generate(
-                    "xire",
-                    "medium",
-                    input.substr(
-                        xirePrefix.size()
-                    )
-                );
+            selectedModel =
+                "xire";
 
+            message =
+                input.substr(5);
+        }
+        else
+        {
             std::cout
-                << "\nXire > "
-                << result.output
-                << "\n\n";
+                << "Unknown command."
+                << std::endl;
 
             continue;
         }
 
-        std::cout
-            << "Unknown command."
-            << std::endl;
+        const RoutingResult result =
+            router.generate(
+                selectedModel,
+                selectedModel == "freyku"
+                    ? "high"
+                    : "medium",
+                message
+            );
+
+        if (result.succeeded)
+        {
+            std::cout
+                << "\nBackend: "
+                << result.backend
+                << (
+                    result.usedFallback
+                        ? " (fallback)"
+                        : ""
+                )
+                << "\n\n"
+                << result.content
+                << "\n\n";
+        }
+        else
+        {
+            std::cout
+                << "\nError:\n"
+                << result.error
+                << "\n\n";
+        }
     }
 
     return 0;
@@ -1793,7 +2085,7 @@ int interactiveMode()
 
 
 // ============================================================================
-// DIRECT COMMAND-LINE MODE
+// DIRECT MODEL COMMAND
 // ============================================================================
 
 int directModelCommand(
@@ -1831,7 +2123,7 @@ int directModelCommand(
 
     MythicalRouter router;
 
-    const ProcessResult result =
+    const RoutingResult result =
         router.generate(
             selectedModel,
             selectedModel == "freyku"
@@ -1840,13 +2132,20 @@ int directModelCommand(
             message.str()
         );
 
-    std::cout
-        << result.output
+    if (result.succeeded)
+    {
+        std::cout
+            << result.content
+            << std::endl;
+
+        return 0;
+    }
+
+    std::cerr
+        << result.error
         << std::endl;
 
-    return result.success()
-        ? 0
-        : 1;
+    return 1;
 }
 
 
