@@ -1,0 +1,12 @@
+<Project Sdk="WixToolset.Sdk/8.0.0">
+
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <Platform>x64</Platform>
+    <OutputName>MythicalAI-1.2</OutputName>
+    <Configuration Condition="'$(Configuration)' == ''">
+      Release
+    </Configuration>
+  </PropertyGroup>
+
+</Project>

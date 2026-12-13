@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <!-- ==========================================================
+       MYTHICAL AI 1.2
+       Windows Installer Package
+       Infosoft
+  =========================================================== -->
+
+  <Package
+      Id="Infosoft.MythicalAI"
+      Name="Mythical AI"
+      Manufacturer="Infosoft"
+      Version="1.2.0"
+      UpgradeCode="69E150CA-9127-47A5-9C90-4F86D2098431"
+      Scope="perMachine">
+
+    <!-- Allow future Mythical versions to replace older ones. -->
+
+    <MajorUpgrade
+        DowngradeErrorMessage="A newer version of Mythical AI is already installed."
+    />
+
+
+    <!-- Package application files inside the MSI itself. -->
+
+    <MediaTemplate
+        EmbedCab="yes"
+    />
+
+
+    <!-- ========================================================
+         MAIN MYTHICAL FEATURE
+    ========================================================= -->
+
+    <Feature
+        Id="MythicalAI"
+        Title="Mythical AI"
+        Level="1">
+
+      <ComponentGroupRef
+          Id="MythicalFiles"
+      />
+
+    </Feature>
+
+  </Package>
+
+
+
+  <!-- ==========================================================
+       INSTALL LOCATION
+
+       C:\Program Files\Infosoft\Mythical AI
+  =========================================================== -->
+
+  <Fragment>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+
+      <Directory
+          Id="InfosoftFolder"
+          Name="Infosoft">
+
+        <Directory
+            Id="INSTALLFOLDER"
+            Name="Mythical AI"
+        />
+
+      </Directory>
+
+    </StandardDirectory>
+
+  </Fragment>
+
+
+
+  <!-- ==========================================================
+       MYTHICAL FILES
+
+       GitHub Actions creates:
+
+       build/MythicalAI/
+
+         MythicalAI.exe
+         mythicalbrg.exe
+
+         interface/
+         models/
+         mcp/
+         roblox/
+
+         README.md
+         LICENSE
+
+       WiX recursively includes that entire directory.
+  =========================================================== -->
+
+  <Fragment>
+
+    <ComponentGroup
+        Id="MythicalFiles">
+
+      <Files
+          Directory="INSTALLFOLDER"
+          Include="$(sys.SOURCEFILEDIR)..\build\MythicalAI\**"
+      />
+
+    </ComponentGroup>
+
+  </Fragment>
+
+</Wix>
