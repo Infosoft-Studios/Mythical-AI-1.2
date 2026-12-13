@@ -86,7 +86,8 @@ Roblox MCP server using a restricted OpenCode agent. Ordinary chat does not
 receive Studio tools. This requires OpenCode to be installed and Roblox Studio
 MCP enabled. The local Ollama chat remains tool-free and does not send its
 prompts to the cloud. Only trust MCP clients you intend to give access to your
-Studio projects.
+Studio projects. Connection requests check the live Studio list, and edit/run
+requests use a selected Studio instance and report only verified tool results.
 `ask_mythical` forwards prompts to Mythical's local bridge at
 `http://127.0.0.1:17841`; explicit Studio requests are routed to the scoped
 Studio tools, while other requests use the selected text model.
