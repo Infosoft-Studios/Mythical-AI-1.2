@@ -227,6 +227,78 @@ std::string lower(
 }
 
 
+bool requiresLiveStudioTools(
+    const std::string& message
+)
+{
+    const std::string normalized =
+        lower(
+            message
+        );
+
+    if (
+        normalized.find(
+            "studio"
+        )
+        == std::string::npos
+    )
+    {
+        return false;
+    }
+
+    const char* actionWords[] = {
+        "connect",
+        "connected",
+        "connection",
+        "status",
+        "check",
+        "inspect",
+        "read",
+        "search",
+        "find",
+        "edit",
+        "change",
+        "modify",
+        "update",
+        "create",
+        "delete",
+        "remove",
+        "run",
+        "execute",
+        "test",
+        "play",
+        "start",
+        "stop",
+        "fix",
+        "make",
+        "add",
+        "move",
+        "set",
+        "open",
+        "access",
+        "launch",
+        "build",
+        "insert",
+        "rename"
+    };
+
+    for (const char* action : actionWords)
+    {
+        if (
+            normalized.find(
+                action
+            )
+            != std::string::npos
+        )
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
 // ============================================================================
 // DETECT A PROVIDER-LEVEL CLAUDE FAILURE
 // ============================================================================
@@ -1265,7 +1337,9 @@ public:
 
     RoutingResult generate(
         const std::string& requestedModel,
-        const std::string& prompt
+        const std::string& prompt,
+        const std::string& userMessage,
+        bool studioTools
     ) const
     {
         RoutingResult result;
@@ -1307,10 +1381,20 @@ public:
                 executable.string()
             )
 
-            + " "
+            + (
+                studioTools
+                    ? " --studio "
+                    : " --chat "
+            )
 
             + quoteArgument(
                 prompt
+            )
+
+            + " "
+
+            + quoteArgument(
+                userMessage
             );
 
 
@@ -2371,6 +2455,16 @@ public:
                 message
             );
 
+        if (requiresLiveStudioTools(message))
+        {
+            return fallback.generate(
+                requestedModel,
+                prompt,
+                message,
+                true
+            );
+        }
+
 
         // ====================================================================
         // FAST FALLBACK MODE
@@ -2386,7 +2480,9 @@ public:
         {
             return fallback.generate(
                 requestedModel,
-                prompt
+                prompt,
+                message,
+                false
             );
         }
 
@@ -2447,7 +2543,9 @@ public:
         RoutingResult fallbackResult =
             fallback.generate(
                 requestedModel,
-                prompt
+                prompt,
+                message,
+                false
             );
 
 
