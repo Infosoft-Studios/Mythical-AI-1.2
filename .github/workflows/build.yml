@@ -58,6 +58,8 @@ jobs:
           $SourceFiles = @(
               "MythicalAI.cpp",
               "mythicalbrg.cpp",
+              "roblox/mcp/roblox_mcp.cpp",
+              "roblox/mcp/roblox_mcp.hpp",
               "_fallback/fallback.cpp",
               "interface/interface.html"
           )
@@ -112,6 +114,21 @@ jobs:
           mythicalbrg.cpp
           ws2_32.lib
           /Fe:build\MythicalAI\mythicalbrg.exe
+
+
+      # ============================================================
+      # COMPILE ROBLOX MCP SERVER
+      #
+      # MCP uses stdio; model answers are routed through mythicalbrg.
+      # ============================================================
+
+      - name: Compile Roblox MCP server
+        shell: cmd
+        run: >
+          cl /std:c++17 /EHsc /O2
+          roblox\mcp\roblox_mcp.cpp
+          ws2_32.lib
+          /Fe:build\MythicalAI\roblox_mcp.exe
 
 
       # ============================================================
@@ -239,6 +256,8 @@ jobs:
               "build/MythicalAI/MythicalAI.exe",
 
               "build/MythicalAI/mythicalbrg.exe",
+
+              "build/MythicalAI/roblox_mcp.exe",
 
               "build/MythicalAI/mythicalfallback.exe",
 

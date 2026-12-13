@@ -1,6 +1,8 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 
+if /I "%~1"=="--stdio" goto MCP_STDIO
+
 title Mythical AI - Roblox MCP Watchdog
 
 rem ============================================================
@@ -24,6 +26,20 @@ set "STUDIO_PROCESS=RobloxStudioBeta.exe"
 
 set "MCP_STARTED=0"
 
+goto WATCHDOG
+
+:MCP_STDIO
+set "ROBLOX_MCP_SERVER=%~dp0..\..\roblox_mcp.exe"
+
+if not exist "%ROBLOX_MCP_SERVER%" (
+    >&2 echo [Mythical Roblox MCP] roblox_mcp.exe was not found.
+    exit /b 1
+)
+
+"%ROBLOX_MCP_SERVER%"
+exit /b %ERRORLEVEL%
+
+:WATCHDOG
 
 rem ============================================================
 rem HEADER

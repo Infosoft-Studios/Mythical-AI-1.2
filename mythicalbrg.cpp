@@ -38,6 +38,7 @@
 #include <array>
 #include <atomic>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -543,6 +544,128 @@ std::string jsonString(
     bool escaped =
         false;
 
+    const auto readHexQuad =
+        [&json, &position](std::uint32_t& result)
+    {
+        if (position + 4 > json.size())
+        {
+            return false;
+        }
+
+
+        result = 0;
+
+
+        for (int index = 0; index < 4; ++index)
+        {
+            const char digit =
+                json[position++];
+
+
+            result <<= 4;
+
+
+            if (digit >= '0' && digit <= '9')
+            {
+                result |=
+                    static_cast<std::uint32_t>(
+                        digit - '0'
+                    );
+            }
+
+            else if (digit >= 'a' && digit <= 'f')
+            {
+                result |=
+                    static_cast<std::uint32_t>(
+                        digit - 'a' + 10
+                    );
+            }
+
+            else if (digit >= 'A' && digit <= 'F')
+            {
+                result |=
+                    static_cast<std::uint32_t>(
+                        digit - 'A' + 10
+                    );
+            }
+
+            else
+            {
+                return false;
+            }
+        }
+
+
+        return true;
+    };
+
+
+    const auto appendUtf8 =
+        [&value](std::uint32_t codepoint)
+    {
+        if (codepoint <= 0x7F)
+        {
+            value +=
+                static_cast<char>(
+                    codepoint
+                );
+        }
+
+        else if (codepoint <= 0x7FF)
+        {
+            value +=
+                static_cast<char>(
+                    0xC0 | (codepoint >> 6)
+                );
+
+            value +=
+                static_cast<char>(
+                    0x80 | (codepoint & 0x3F)
+                );
+        }
+
+        else if (codepoint <= 0xFFFF)
+        {
+            value +=
+                static_cast<char>(
+                    0xE0 | (codepoint >> 12)
+                );
+
+            value +=
+                static_cast<char>(
+                    0x80 | ((codepoint >> 6) & 0x3F)
+                );
+
+            value +=
+                static_cast<char>(
+                    0x80 | (codepoint & 0x3F)
+                );
+        }
+
+        else
+        {
+            value +=
+                static_cast<char>(
+                    0xF0 | (codepoint >> 18)
+                );
+
+            value +=
+                static_cast<char>(
+                    0x80 | ((codepoint >> 12) & 0x3F)
+                );
+
+            value +=
+                static_cast<char>(
+                    0x80 | ((codepoint >> 6) & 0x3F)
+                );
+
+            value +=
+                static_cast<char>(
+                    0x80 | (codepoint & 0x3F)
+                );
+        }
+    };
+
 
     while (position < json.size())
     {
@@ -592,6 +715,80 @@ std::string jsonString(
                 case 't':
                     value += '\t';
                     break;
+
+
+                case 'u':
+                {
+                    std::uint32_t codepoint = 0;
+
+
+                    if (!readHexQuad(codepoint))
+                    {
+                        return {};
+                    }
+
+
+                    if (
+                        codepoint >= 0xD800
+                        &&
+                        codepoint <= 0xDBFF
+                    )
+                    {
+                        if (
+                            position + 2 > json.size()
+                            ||
+                            json[position] != '\\'
+                            ||
+                            json[position + 1] != 'u'
+                        )
+                        {
+                            return {};
+                        }
+
+
+                        position += 2;
+
+
+                        std::uint32_t lowSurrogate = 0;
+
+
+                        if (
+                            !readHexQuad(lowSurrogate)
+                            ||
+                            lowSurrogate < 0xDC00
+                            ||
+                            lowSurrogate > 0xDFFF
+                        )
+                        {
+                            return {};
+                        }
+
+
+                        codepoint =
+                            0x10000
+                            +
+                            ((codepoint - 0xD800) << 10)
+                            +
+                            (lowSurrogate - 0xDC00);
+                    }
+
+                    else if (
+                        codepoint >= 0xDC00
+                        &&
+                        codepoint <= 0xDFFF
+                    )
+                    {
+                        return {};
+                    }
+
+
+                    appendUtf8(
+                        codepoint
+                    );
+
+
+                    break;
+                }
 
 
                 default:
@@ -1211,6 +1408,23 @@ private:
         const std::string& message
     ) const
     {
+        if (model == "roblox")
+        {
+            return
+
+                "You are Mythical AI's Roblox development assistant. "
+                "Give accurate, practical guidance for Roblox Studio, "
+                "Luau, game design, debugging, and the Roblox APIs. "
+                "Prefer safe, maintainable code and explain where scripts "
+                "belong (such as Script, LocalScript, or ModuleScript). "
+                "Do not claim that code was run or changed in Studio unless "
+                "a tool actually did so.\n\n"
+                "User message:\n"
+
+                + message;
+        }
+
+
         if (model == "freyku")
         {
             return
@@ -1283,7 +1497,7 @@ public:
             }
         }
 
-        else if (requestedModel == "xire")
+        else if (requestedModel == "xire" || requestedModel == "roblox")
         {
             primaryModel =
                 MythicalConfig::XIRE_MODEL;
@@ -1823,6 +2037,28 @@ private:
                 headers
             );
 
+        if (
+            requiredBody > MythicalConfig::MAX_REQUEST_SIZE
+            ||
+            headerEnd + 4 > MythicalConfig::MAX_REQUEST_SIZE - requiredBody
+        )
+        {
+            sendJson(
+                client,
+                413,
+                "Payload Too Large",
+                R"({"error":"Request too large."})"
+            );
+
+
+            closeClient(
+                client
+            );
+
+
+            return;
+        }
+
 
         // --------------------------------------------------------------------
         // READ HTTP BODY
@@ -2054,6 +2290,10 @@ private:
                 + "\","
 
                 + "\"xireModel\":\""
+                + MythicalConfig::XIRE_MODEL
+                + "\","
+
+                + "\"robloxModel\":\""
                 + MythicalConfig::XIRE_MODEL
                 + "\""
 
@@ -2565,6 +2805,7 @@ int interactiveMode()
         << "server\n"
         << "freyku <message>\n"
         << "xire <message>\n"
+        << "roblox <message>\n"
         << "exit\n\n";
 
 
@@ -2682,6 +2923,24 @@ int interactiveMode()
             message =
                 input.substr(
                     5
+                );
+        }
+
+        else if (
+            input.rfind(
+                "roblox ",
+                0
+            )
+            == 0
+        )
+        {
+            model =
+                "roblox";
+
+
+            message =
+                input.substr(
+                    7
                 );
         }
 
@@ -2882,6 +3141,8 @@ int main(
                 command == "freyku"
                 ||
                 command == "xire"
+                ||
+                command == "roblox"
             )
             {
                 return directCommand(

@@ -48,6 +48,22 @@ Mythical is made for roblox devs, for connecting roblox studio, but to connect o
 > and connect the app
 > check the connection
 
+## Use the Mythical Roblox MCP server
+
+The Windows build includes `roblox_mcp.exe`, a stdio MCP server. Configure your
+MCP-compatible host to launch
+`roblox\mcp\mcp.bat --stdio` (via `cmd.exe /c`) while Mythical AI is running.
+Without `--stdio`, the batch file retains its existing Roblox Studio watchdog
+behavior.
+It provides:
+
+- `ask_mythical` for Roblox Studio, Luau, and general development questions
+  (select `roblox`, `xire`, or `freyku`).
+- `mythical_status` to inspect the local bridge and model availability.
+
+The MCP server forwards prompts to Mythical's local bridge at
+`http://127.0.0.1:17841`; it does not execute code or change a Roblox project.
+
 ## Connect Claude to Mythical
 
 Inorder to have a mult-ai-chat, open Mythical AI Command MCP CLI, and run the following commands:
