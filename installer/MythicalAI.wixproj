@@ -2,22 +2,21 @@
 
   <PropertyGroup>
 
-    <!-- Mythical AI Windows Installer -->
     <OutputType>Package</OutputType>
 
-    <!-- WiX 7 EULA acceptance -->
     <AcceptEula>wix7</AcceptEula>
 
-    <!-- 64-bit Windows -->
     <Platform>x64</Platform>
 
-    <!-- Output installer name -->
-    <OutputName>MythicalAI-1.2</OutputName>
-
-    <!-- Default configuration -->
     <Configuration Condition="'$(Configuration)' == ''">
       Release
     </Configuration>
+
+    <!-- Put the MSI somewhere predictable -->
+    <OutputPath>$(MSBuildProjectDirectory)\..\release\</OutputPath>
+
+    <!-- MSI filename -->
+    <OutputName>MythicalAI-1.2</OutputName>
 
   </PropertyGroup>
 
