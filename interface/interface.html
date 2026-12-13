@@ -1397,6 +1397,15 @@ button {
 }
 
 
+.control-select:disabled {
+    opacity:
+        .45;
+
+    cursor:
+        default;
+}
+
+
 .send {
     width:
         27px;
@@ -1763,6 +1772,43 @@ button {
 
     text-align:
         right;
+}
+
+
+.local-model-setup {
+    padding:
+        10px
+        0
+        4px;
+
+    border-bottom:
+        1px solid var(--border-soft);
+}
+
+
+.local-model-setup p {
+    margin:
+        7px
+        0
+        0;
+
+    color:
+        #77777d;
+
+    font-size:
+        8px;
+
+    line-height:
+        1.5;
+}
+
+
+.local-model-setup button:disabled {
+    opacity:
+        .45;
+
+    cursor:
+        default;
 }
 
 
@@ -2190,6 +2236,22 @@ button {
                                 <option value="xire">
                                     Xire
                                 </option>
+
+                                <option value="ollama">
+                                    Local (Ollama)
+                                </option>
+                            </select>
+
+                            <select
+                                id="ollama-model"
+                                class="control-select"
+                                aria-label="Local model"
+                                hidden
+                                disabled
+                            >
+                                <option value="">
+                                    Loading local models…
+                                </option>
                             </select>
 
 
@@ -2329,6 +2391,37 @@ button {
 
                     <div class="setting">
                         <span class="setting-name">
+                            Local inference (Ollama)
+                        </span>
+
+                        <span
+                            id="setting-ollama"
+                            class="setting-value"
+                        >
+                            Checking
+                        </span>
+                    </div>
+
+                    <div class="local-model-setup">
+                        <button
+                            id="download-local-model"
+                            class="top-button"
+                            type="button"
+                            disabled
+                        >
+                            Download qwen3:8b
+                        </button>
+
+                        <p id="local-model-help">
+                            Ollama runs locally without an API key. Install it
+                            from <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">ollama.com</a>,
+                            then download the recommended model here.
+                        </p>
+                    </div>
+
+
+                    <div class="setting">
+                        <span class="setting-name">
                             Fallback
                         </span>
 
@@ -2394,6 +2487,9 @@ const BRIDGE =
         ? window.location.origin
         : "http://127.0.0.1:17841";
 
+const OLLAMA_RECOMMENDED_MODEL =
+    "qwen3:8b";
+
 
 /* ============================================================
    ELEMENTS
@@ -2407,6 +2503,9 @@ const send =
 
 const model =
     document.getElementById("model");
+
+const ollamaModel =
+    document.getElementById("ollama-model");
 
 const effort =
     document.getElementById("effort");
@@ -2474,6 +2573,15 @@ const settingFallback =
 const settingFastFallback =
     document.getElementById("setting-fast-fallback");
 
+const settingOllama =
+    document.getElementById("setting-ollama");
+
+const downloadLocalModel =
+    document.getElementById("download-local-model");
+
+const localModelHelp =
+    document.getElementById("local-model-help");
+
 
 /* ============================================================
    STATE
@@ -2482,6 +2590,9 @@ const settingFastFallback =
 const state = {
 
     connected:
+        false,
+
+    ollamaAvailable:
         false,
 
     sending:
@@ -3008,11 +3119,98 @@ function updateSend() {
 
         ||
 
+        (
+            model.value === "ollama"
+            &&
+            (
+                !state.ollamaAvailable
+                ||
+                !ollamaModel.value
+            )
+        )
+
+        ||
+
         state.sending
 
         ||
 
         !prompt.value.trim();
+
+}
+
+
+function updateModelControls() {
+
+    const useOllama =
+        model.value === "ollama";
+
+
+    ollamaModel.hidden =
+        !useOllama;
+
+
+    effort.hidden =
+        useOllama;
+
+
+    if (useOllama) {
+
+        effort.disabled =
+            true;
+
+    }
+
+    else {
+
+        effort.disabled =
+            false;
+
+        effort.value =
+            model.value === "xire"
+                ? "medium"
+                : "high";
+
+    }
+
+
+    if (!state.connected) {
+
+        runtime.textContent =
+            "Connector unavailable";
+
+    }
+
+    else if (useOllama && !state.ollamaAvailable) {
+
+        runtime.textContent =
+            "Start Ollama; see Settings";
+
+    }
+
+    else if (useOllama && !ollamaModel.value) {
+
+        runtime.textContent =
+            "Download a local model in Settings";
+
+    }
+
+    else if (useOllama) {
+
+        runtime.textContent =
+            `Local · ${ollamaModel.value}`;
+
+    }
+
+    else {
+
+        runtime.textContent =
+            "Runtime ready";
+
+    }
+
+
+    updateSend();
 
 }
 
@@ -3088,6 +3286,8 @@ function setConnection(
         connected
             ? "Runtime ready"
             : "Connector unavailable";
+
+    updateModelControls();
 
 
     updateSend();
@@ -3178,6 +3378,16 @@ async function refreshStatus() {
                 ? "Active"
                 : "Off";
 
+
+        state.ollamaAvailable =
+            status.ollamaAvailable === true;
+
+
+        await refreshOllamaModels(
+            state.ollamaAvailable,
+            status.ollamaRecommendedModel || OLLAMA_RECOMMENDED_MODEL
+        );
+
     }
 
     catch {
@@ -3186,9 +3396,325 @@ async function refreshStatus() {
             false
         );
 
+        state.ollamaAvailable =
+            false;
+
+        settingOllama.textContent =
+            "Status unavailable";
+
+        downloadLocalModel.disabled =
+            true;
+
+        localModelHelp.textContent =
+            "Start Mythical AI to check the local Ollama connection.";
+
+        updateModelControls();
+
     }
 
 }
+
+
+async function refreshOllamaModels(
+    ollamaAvailable,
+    recommendedModel = OLLAMA_RECOMMENDED_MODEL
+) {
+
+    ollamaModel.replaceChildren();
+
+
+    if (!ollamaAvailable) {
+
+        const option =
+            document.createElement("option");
+
+        option.value =
+            "";
+
+        option.textContent =
+            "Ollama unavailable";
+
+        option.disabled =
+            true;
+
+        ollamaModel.appendChild(
+            option
+        );
+
+        ollamaModel.disabled =
+            true;
+
+        settingOllama.textContent =
+            "Not running";
+
+        downloadLocalModel.disabled =
+            true;
+
+        downloadLocalModel.textContent =
+            "Start Ollama to download";
+
+        localModelHelp.innerHTML =
+            'Install and start Ollama from <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">ollama.com</a>. It runs locally and needs no API key.';
+
+        updateModelControls();
+
+        return;
+
+    }
+
+
+    try {
+
+        const response =
+            await fetch(
+                BRIDGE + "/ollama/models",
+                {
+                    cache:
+                        "no-store"
+                }
+            );
+
+
+        const result =
+            await response.json();
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                result.error ||
+                "Could not read the local Ollama models."
+            );
+
+        }
+
+
+        const models =
+            Array.isArray(result.models)
+                ? result.models
+                : [];
+
+
+        const modelNames =
+            models
+                .map(item => item && item.name)
+                .filter(name => typeof name === "string" && name.length > 0);
+
+
+        const previousModel =
+            ollamaModel.value;
+
+
+        if (modelNames.length === 0) {
+
+            const option =
+                document.createElement("option");
+
+            option.value =
+                "";
+
+            option.textContent =
+                "No local models";
+
+            option.disabled =
+                true;
+
+            ollamaModel.appendChild(
+                option
+            );
+
+        }
+
+        else {
+
+            for (const name of modelNames) {
+
+                const option =
+                    document.createElement("option");
+
+                option.value =
+                    name;
+
+                option.textContent =
+                    name;
+
+                ollamaModel.appendChild(
+                    option
+                );
+
+            }
+
+
+            ollamaModel.value =
+                modelNames.includes(previousModel)
+                    ? previousModel
+                    : modelNames.includes(recommendedModel)
+                        ? recommendedModel
+                        : modelNames[0];
+
+        }
+
+
+        ollamaModel.disabled =
+            modelNames.length === 0;
+
+
+        settingOllama.textContent =
+            modelNames.length === 0
+                ? "Ready · no models"
+                : `Ready · ${modelNames.length} model${modelNames.length === 1 ? "" : "s"}`;
+
+
+        const recommendedInstalled =
+            modelNames.includes(recommendedModel);
+
+
+        downloadLocalModel.disabled =
+            recommendedInstalled;
+
+
+        downloadLocalModel.textContent =
+            recommendedInstalled
+                ? `${recommendedModel} installed`
+                : `Download ${recommendedModel}`;
+
+
+        localModelHelp.textContent =
+            recommendedInstalled
+                ? "Select Local (Ollama) in the model menu. Inference runs on this computer and uses no API key."
+                : `Downloads ${recommendedModel} from Ollama. The download is several gigabytes; keep Mythical AI open until it finishes.`;
+
+        updateModelControls();
+
+    }
+
+    catch (error) {
+
+        ollamaModel.disabled =
+            true;
+
+        settingOllama.textContent =
+            "Unavailable";
+
+        downloadLocalModel.disabled =
+            true;
+
+        downloadLocalModel.textContent =
+            "Ollama unavailable";
+
+        localModelHelp.textContent =
+            error.message ||
+            "Could not connect to Ollama.";
+
+        updateModelControls();
+
+    }
+
+}
+
+
+downloadLocalModel.addEventListener(
+    "click",
+    async () => {
+
+        if (
+            !state.ollamaAvailable
+            ||
+            downloadLocalModel.disabled
+        ) {
+
+            return;
+
+        }
+
+
+        downloadLocalModel.disabled =
+            true;
+
+        downloadLocalModel.textContent =
+            "Downloading…";
+
+        settingOllama.textContent =
+            "Downloading model…";
+
+        localModelHelp.textContent =
+            `Downloading ${OLLAMA_RECOMMENDED_MODEL}. This is several gigabytes and may take a while.`;
+
+
+        try {
+
+            const response =
+                await fetch(
+                    BRIDGE + "/ollama/pull",
+                    {
+                        method:
+                            "POST",
+
+                        headers: {
+                            "Content-Type":
+                                "application/json"
+                        },
+
+                        body:
+                            JSON.stringify({
+                                model:
+                                        OLLAMA_RECOMMENDED_MODEL
+                            })
+                    }
+                );
+
+
+            const result =
+                await response.json();
+
+
+            if (!response.ok) {
+
+                throw new Error(
+                    result.error ||
+                    "The local model download failed."
+                );
+
+            }
+
+
+            await refreshOllamaModels(
+                true,
+                result.model || OLLAMA_RECOMMENDED_MODEL
+            );
+
+
+            model.value =
+                "ollama";
+
+
+            updateModelControls();
+
+
+            runtime.textContent =
+                "Local model ready";
+
+        }
+
+        catch (error) {
+
+            settingOllama.textContent =
+                "Download failed";
+
+            localModelHelp.textContent =
+                error.message ||
+                "The local model download failed.";
+
+            downloadLocalModel.disabled =
+                !state.ollamaAvailable;
+
+            downloadLocalModel.textContent =
+                "Retry model download";
+
+        }
+
+    }
+);
 
 
 /* ============================================================
@@ -3287,7 +3813,9 @@ function addAssistantMessage(
     const label =
         selectedModel === "xire"
             ? "Xire"
-            : "Freyku";
+            : selectedModel === "ollama"
+                ? "Local (Ollama)"
+                : "Freyku";
 
 
     const heading =
@@ -3413,7 +3941,9 @@ function addThinking(
             ${
                 selectedModel === "xire"
                     ? "Xire"
-                    : "Freyku"
+                    : selectedModel === "ollama"
+                        ? "Local model"
+                        : "Freyku"
             }
 
             is working
@@ -3452,6 +3982,16 @@ async function sendMessage() {
         state.sending
         ||
         !state.connected
+        ||
+        (
+            model.value === "ollama"
+            &&
+            (
+                !state.ollamaAvailable
+                ||
+                !ollamaModel.value
+            )
+        )
     ) {
 
         return;
@@ -3504,7 +4044,7 @@ async function sendMessage() {
         true;
 
 
-    updateSend();
+    updateModelControls();
 
 
     const thinking =
@@ -3542,6 +4082,11 @@ async function sendMessage() {
 
                             effort:
                                 selectedEffort,
+
+                            localModel:
+                                selectedModel === "ollama"
+                                    ? ollamaModel.value
+                                    : "",
 
                             message:
                                 text
@@ -3667,9 +4212,16 @@ model.addEventListener(
 
                 : "high";
 
+        updateModelControls();
+
     }
 );
 
+
+ollamaModel.addEventListener(
+    "change",
+    updateModelControls
+);
 
 /* ============================================================
    SUGGESTIONS

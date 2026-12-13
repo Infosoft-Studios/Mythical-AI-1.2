@@ -899,9 +899,13 @@ JsonValue toolsList()
                 {"message", makeObject({{"type", "string"}, {"description", "Question or task to answer."}})},
                 {"model", makeObject({
                     {"type", "string"},
-                    {"enum", JsonValue::Array{"roblox", "xire", "freyku"}},
+                    {"enum", JsonValue::Array{"roblox", "xire", "freyku", "ollama"}},
                     {"default", "roblox"},
-                    {"description", "roblox gives Roblox/Luau-focused answers; xire and freyku select the corresponding Mythical model."}
+                    {"description", "roblox gives Roblox/Luau-focused answers; xire and freyku select the corresponding Mythical model; ollama uses the local model backend."}
+                })},
+                {"localModel", makeObject({
+                    {"type", "string"},
+                    {"description", "Optional installed Ollama model name, used only when model is ollama. Defaults to the recommended local model."}
                 })}
             })},
             {"required", JsonValue::Array{"message"}}
@@ -971,14 +975,22 @@ JsonValue processToolCall(const JsonValue& params)
             return textToolResult("model must be a string.", true);
         }
         const std::string model = getString(modelValue, "roblox");
-        if (model != "roblox" && model != "xire" && model != "freyku") {
-            return textToolResult("model must be one of: roblox, xire, freyku.", true);
+        if (model != "roblox" && model != "xire" && model != "freyku" && model != "ollama") {
+            return textToolResult("model must be one of: roblox, xire, freyku, ollama.", true);
         }
 
-        const std::string requestBody = serialize(makeObject({
+        JsonValue::Object requestFields{
             {"model", model},
             {"message", message}
-        }));
+        };
+        if (model == "ollama") {
+            const JsonValue* localModel = arguments->get("localModel");
+            if (localModel && !localModel->string()) {
+                return textToolResult("localModel must be a string.", true);
+            }
+            if (localModel) requestFields.emplace("localModel", *localModel);
+        }
+        const std::string requestBody = serialize(JsonValue(std::move(requestFields)));
         const HttpResult response = bridgeRequest("/message", requestBody);
         if (!response.success) return textToolResult(response.error, true);
 

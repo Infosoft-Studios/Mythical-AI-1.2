@@ -48,6 +48,21 @@ Mythical is made for roblox devs, for connecting roblox studio, but to connect o
 > and connect the app
 > check the connection
 
+## Use a local model without an API key
+
+Install and start [Ollama](https://ollama.com/download), then open Mythical
+AI's Settings and download the recommended `qwen3:8b` model. Select **Local
+(Ollama)** in the model menu and choose an installed model. Prompts are sent
+only to Ollama at `127.0.0.1:11434`; this local route does not need a cloud
+API key or use the Claude fallback. The recommended model download is several
+gigabytes and is not included in the installer.
+
+If Ollama is not running or the selected model is missing, Mythical shows a
+setup/error message instead of returning a fabricated answer. Local models
+can still make mistakes and require enough system memory to run. Local chat
+does not itself operate Roblox Studio; use an MCP client with the connected
+Studio tools for live project changes.
+
 ## Use the Mythical Roblox MCP server
 
 The Windows build includes `roblox_mcp.exe`, a stdio MCP server. Configure your
@@ -59,7 +74,7 @@ When the server starts, it launches the official Roblox Studio MCP server from
 `%LOCALAPPDATA%\Roblox\mcp.bat` and makes its tools available alongside:
 
 - `ask_mythical` for Roblox Studio, Luau, and general development questions
-  (select `roblox`, `xire`, or `freyku`).
+  (select `roblox`, `xire`, `freyku`, or local `ollama`).
 - `mythical_status` to inspect the local bridge and model availability.
 - `roblox_studio_status` to verify which Studio instances are connected.
 

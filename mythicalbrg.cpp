@@ -35,6 +35,7 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cctype>
@@ -75,6 +76,15 @@ namespace MythicalConfig
 
     constexpr const char* XIRE_MODEL =
         "claude-opus-5-5";
+
+    constexpr const char* OLLAMA_RECOMMENDED_MODEL =
+        "qwen3:8b";
+
+    constexpr const char* OLLAMA_HOST =
+        "127.0.0.1";
+
+    constexpr unsigned short OLLAMA_PORT =
+        11434;
 
     constexpr const char* FALLBACK_EXE =
         "mythicalfallback.exe";
@@ -1391,6 +1401,803 @@ public:
 
 
 // ============================================================================
+// LOCAL OLLAMA CONNECTOR
+// ============================================================================
+
+struct OllamaHttpResponse
+{
+    bool success = false;
+
+    int statusCode = 0;
+
+    std::string body;
+
+    std::string error;
+};
+
+
+class OllamaConnector
+{
+private:
+
+    OllamaHttpResponse request(
+        const std::string& method,
+        const std::string& path,
+        const std::string& body = {},
+        DWORD timeoutMs = 300000
+    ) const
+    {
+        OllamaHttpResponse result;
+
+
+        WSADATA winsockData{};
+
+
+        if (
+            WSAStartup(
+                MAKEWORD(2, 2),
+                &winsockData
+            )
+            != 0
+        )
+        {
+            result.error =
+                "Could not initialise the local network client.";
+
+
+            return result;
+        }
+
+
+        const SOCKET socketHandle =
+            socket(
+                AF_INET,
+                SOCK_STREAM,
+                IPPROTO_TCP
+            );
+
+
+        if (socketHandle == INVALID_SOCKET)
+        {
+            WSACleanup();
+
+
+            result.error =
+                "Could not create a connection to Ollama.";
+
+
+            return result;
+        }
+
+
+        const DWORD timeout =
+            timeoutMs;
+
+
+        setsockopt(
+            socketHandle,
+            SOL_SOCKET,
+            SO_RCVTIMEO,
+            reinterpret_cast<const char*>(
+                &timeout
+            ),
+            sizeof(timeout)
+        );
+
+
+        setsockopt(
+            socketHandle,
+            SOL_SOCKET,
+            SO_SNDTIMEO,
+            reinterpret_cast<const char*>(
+                &timeout
+            ),
+            sizeof(timeout)
+        );
+
+
+        sockaddr_in address{};
+
+
+        address.sin_family =
+            AF_INET;
+
+
+        address.sin_port =
+            htons(
+                MythicalConfig::OLLAMA_PORT
+            );
+
+
+        if (
+            inet_pton(
+                AF_INET,
+                MythicalConfig::OLLAMA_HOST,
+                &address.sin_addr
+            )
+            != 1
+            ||
+            connect(
+                socketHandle,
+                reinterpret_cast<sockaddr*>(
+                    &address
+                ),
+                sizeof(address)
+            )
+            == SOCKET_ERROR
+        )
+        {
+            closesocket(socketHandle);
+
+
+            WSACleanup();
+
+
+            result.error =
+                "Ollama is not running at 127.0.0.1:11434. "
+                "Install and start Ollama; no API key is required.";
+
+
+            return result;
+        }
+
+
+        std::ostringstream requestText;
+
+
+        requestText
+            << method
+            << " "
+            << path
+            << " HTTP/1.1\r\n"
+
+            << "Host: "
+            << MythicalConfig::OLLAMA_HOST
+            << ":"
+            << MythicalConfig::OLLAMA_PORT
+            << "\r\n"
+
+            << "Connection: close\r\n";
+
+
+        if (!body.empty())
+        {
+            requestText
+                << "Content-Type: application/json\r\n"
+
+                << "Content-Length: "
+                << body.size()
+                << "\r\n";
+        }
+
+
+        requestText
+            << "\r\n"
+            << body;
+
+
+        const std::string serializedRequest =
+            requestText.str();
+
+
+        std::size_t sentTotal =
+            0;
+
+
+        while (sentTotal < serializedRequest.size())
+        {
+            const int sent =
+                send(
+                    socketHandle,
+                    serializedRequest.data() + sentTotal,
+                    static_cast<int>(
+                        serializedRequest.size() - sentTotal
+                    ),
+                    0
+                );
+
+
+            if (sent == SOCKET_ERROR || sent == 0)
+            {
+                closesocket(socketHandle);
+
+
+                WSACleanup();
+
+
+                result.error =
+                    "Could not send the request to Ollama.";
+
+
+                return result;
+            }
+
+
+            sentTotal +=
+                static_cast<std::size_t>(
+                    sent
+                );
+        }
+
+
+        std::string response;
+
+
+        std::array<char, 8192> buffer{};
+
+
+        for (;;)
+        {
+            const int received =
+                recv(
+                    socketHandle,
+                    buffer.data(),
+                    static_cast<int>(
+                        buffer.size()
+                    ),
+                    0
+                );
+
+
+            if (received == 0)
+            {
+                break;
+            }
+
+
+            if (received == SOCKET_ERROR)
+            {
+                closesocket(socketHandle);
+
+
+                WSACleanup();
+
+
+                result.error =
+                    "Ollama timed out or failed while generating a response.";
+
+
+                return result;
+            }
+
+
+            if (
+                response.size()
+                + static_cast<std::size_t>(received)
+                > 64 * 1024 * 1024
+            )
+            {
+                closesocket(socketHandle);
+
+
+                WSACleanup();
+
+
+                result.error =
+                    "Ollama's response exceeded the size limit.";
+
+
+                return result;
+            }
+
+
+            response.append(
+                buffer.data(),
+                static_cast<std::size_t>(received)
+            );
+        }
+
+
+        closesocket(socketHandle);
+
+
+        WSACleanup();
+
+
+        const std::size_t headerEnd =
+            response.find(
+                "\r\n\r\n"
+            );
+
+
+        if (headerEnd == std::string::npos)
+        {
+            result.error =
+                "Ollama returned an invalid HTTP response.";
+
+
+            return result;
+        }
+
+
+        const std::size_t lineEnd =
+            response.find(
+                "\r\n"
+            );
+
+
+        const std::size_t firstSpace =
+            response.find(
+                ' '
+            );
+
+
+        if (
+            lineEnd == std::string::npos
+            ||
+            firstSpace == std::string::npos
+            ||
+            firstSpace > lineEnd
+        )
+        {
+            result.error =
+                "Ollama returned an invalid HTTP status.";
+
+
+            return result;
+        }
+
+
+        try
+        {
+            result.statusCode =
+                std::stoi(
+                    response.substr(
+                        firstSpace + 1,
+                        3
+                    )
+                );
+        }
+
+        catch (const std::exception&)
+        {
+            result.error =
+                "Ollama returned an invalid HTTP status.";
+
+
+            return result;
+        }
+
+
+        const std::string headers =
+            lower(
+                response.substr(
+                    0,
+                    headerEnd
+                )
+            );
+
+
+        result.body =
+            response.substr(
+                headerEnd + 4
+            );
+
+
+        if (
+            headers.find(
+                "transfer-encoding: chunked"
+            )
+            != std::string::npos
+        )
+        {
+            std::string decoded;
+
+
+            std::size_t position =
+                0;
+
+
+            while (position < result.body.size())
+            {
+                const std::size_t chunkLineEnd =
+                    result.body.find(
+                        "\r\n",
+                        position
+                    );
+
+
+                if (chunkLineEnd == std::string::npos)
+                {
+                    result.error =
+                        "Ollama returned an invalid chunked response.";
+
+
+                    return result;
+                }
+
+
+                std::size_t chunkSize =
+                    0;
+
+
+                try
+                {
+                    chunkSize =
+                        static_cast<std::size_t>(
+                            std::stoull(
+                                result.body.substr(
+                                    position,
+                                    chunkLineEnd - position
+                                ),
+                                nullptr,
+                                16
+                            )
+                        );
+                }
+
+                catch (const std::exception&)
+                {
+                    result.error =
+                        "Ollama returned an invalid chunk size.";
+
+
+                    return result;
+                }
+
+
+                position =
+                    chunkLineEnd + 2;
+
+
+                if (chunkSize == 0)
+                {
+                    break;
+                }
+
+
+                if (
+                    chunkSize > result.body.size() - position
+                    ||
+                    position + chunkSize + 2 > result.body.size()
+                    ||
+                    result.body.compare(
+                        position + chunkSize,
+                        2,
+                        "\r\n"
+                    ) != 0
+                )
+                {
+                    result.error =
+                        "Ollama returned a truncated chunk.";
+
+
+                    return result;
+                }
+
+
+                decoded.append(
+                    result.body,
+                    position,
+                    chunkSize
+                );
+
+
+                position +=
+                    chunkSize + 2;
+            }
+
+
+            result.body =
+                std::move(decoded);
+        }
+
+
+        result.success =
+            result.statusCode >= 200
+            &&
+            result.statusCode < 300;
+
+
+        if (!result.success)
+        {
+            const std::string ollamaError =
+                jsonString(
+                    result.body,
+                    "error"
+                );
+
+
+            result.error =
+                ollamaError.empty()
+                    ? "Ollama returned HTTP "
+                        + std::to_string(result.statusCode)
+                        + "."
+                    : ollamaError;
+        }
+
+
+        return result;
+    }
+
+
+    static std::vector<std::string> modelNames(
+        const std::string& response
+    )
+    {
+        std::vector<std::string> names;
+
+
+        const std::string marker =
+            "\"name\"";
+
+
+        std::size_t position =
+            0;
+
+
+        while (
+            (position = response.find(marker, position))
+            != std::string::npos
+        )
+        {
+            position +=
+                marker.size();
+
+
+            position =
+                response.find(
+                    ':',
+                    position
+                );
+
+
+            if (position == std::string::npos)
+            {
+                break;
+            }
+
+
+            ++position;
+
+
+            while (
+                position < response.size()
+                &&
+                std::isspace(
+                    static_cast<unsigned char>(
+                        response[position]
+                    )
+                )
+            )
+            {
+                ++position;
+            }
+
+
+            if (
+                position >= response.size()
+                ||
+                response[position] != '"'
+            )
+            {
+                continue;
+            }
+
+
+            ++position;
+
+
+            std::string name;
+
+
+            while (position < response.size())
+            {
+                const char character =
+                    response[position++];
+
+
+                if (character == '"')
+                {
+                    break;
+                }
+
+
+                if (
+                    character == '\\'
+                    &&
+                    position < response.size()
+                )
+                {
+                    name +=
+                        response[position++];
+                }
+
+                else
+                {
+                    name +=
+                        character;
+                }
+            }
+
+
+            if (!name.empty())
+            {
+                names.push_back(
+                    std::move(name)
+                );
+            }
+        }
+
+
+        return names;
+    }
+
+
+public:
+
+    bool available() const
+    {
+        return models().success;
+    }
+
+
+    OllamaHttpResponse models() const
+    {
+        return request(
+            "GET",
+            "/api/tags"
+        );
+    }
+
+
+    OllamaHttpResponse pullRecommendedModel() const
+    {
+        const std::string body =
+            "{\"model\":\""
+            + std::string(
+                MythicalConfig::OLLAMA_RECOMMENDED_MODEL
+            )
+            + "\",\"stream\":false}";
+
+
+        return request(
+            "POST",
+            "/api/pull",
+            body,
+            30 * 60 * 1000
+        );
+    }
+
+
+    RoutingResult generate(
+        const std::string& requestedModel,
+        const std::string& message
+    ) const
+    {
+        RoutingResult result;
+
+
+        result.requestedModel =
+            "ollama";
+
+
+        const std::string model =
+            requestedModel.empty()
+                ? MythicalConfig::OLLAMA_RECOMMENDED_MODEL
+                : requestedModel;
+
+
+        if (trim(message).empty())
+        {
+            result.error =
+                "Message cannot be empty.";
+
+
+            return result;
+        }
+
+
+        const OllamaHttpResponse availableModels =
+            models();
+
+
+        if (!availableModels.success)
+        {
+            result.error =
+                availableModels.error;
+
+
+            return result;
+        }
+
+
+        const std::vector<std::string> installedModels =
+            modelNames(
+                availableModels.body
+            );
+
+
+        if (
+            std::find(
+                installedModels.begin(),
+                installedModels.end(),
+                model
+            )
+            == installedModels.end()
+        )
+        {
+            result.error =
+                "Local model '"
+                + model
+                + "' is not downloaded. Open Settings and download "
+                + MythicalConfig::OLLAMA_RECOMMENDED_MODEL
+                + ", or install this model with Ollama.";
+
+
+            return result;
+        }
+
+
+        const std::string systemPrompt =
+            "You are Mythical AI, a helpful assistant. Answer the user's "
+            "actual request directly and accurately. Do not greet, introduce "
+            "yourself, or repeat your model name unless asked. For yes/no "
+            "questions, answer yes or no first. If you are unsure, say so "
+            "instead of inventing facts. You cannot inspect Roblox Studio or "
+            "perform external actions in this chat; never claim that you did.";
+
+
+        const std::string body =
+            "{\"model\":\""
+            + jsonEscape(model)
+            + "\",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":\""
+            + jsonEscape(systemPrompt)
+            + "\"},{\"role\":\"user\",\"content\":\""
+            + jsonEscape(message)
+            + "\"}]}";
+
+
+        const OllamaHttpResponse response =
+            request(
+                "POST",
+                "/api/chat",
+                body
+            );
+
+
+        if (!response.success)
+        {
+            result.error =
+                response.error;
+
+
+            return result;
+        }
+
+
+        result.content =
+            jsonString(
+                response.body,
+                "content"
+            );
+
+
+        if (trim(result.content).empty())
+        {
+            result.error =
+                "Ollama returned an empty answer.";
+
+
+            return result;
+        }
+
+
+        result.success =
+            true;
+
+
+        result.backend =
+            "Ollama / "
+            + model;
+
+
+        return result;
+    }
+};
+
+
+// ============================================================================
 // MYTHICAL ROUTER
 // ============================================================================
 
@@ -1401,6 +2208,8 @@ private:
     ClaudeConnector claude;
 
     FallbackConnector fallback;
+
+    OllamaConnector ollama;
 
 
     std::string buildPrompt(
@@ -1481,7 +2290,8 @@ public:
     RoutingResult generate(
         const std::string& requestedModel,
         std::string effort,
-        const std::string& message
+        const std::string& message,
+        const std::string& localModel = {}
     )
     {
         RoutingResult result;
@@ -1502,6 +2312,15 @@ public:
 
 
             return result;
+        }
+
+
+        if (requestedModel == "ollama")
+        {
+            return ollama.generate(
+                localModel,
+                message
+            );
         }
 
 
@@ -1670,6 +2489,24 @@ public:
     bool fallbackInstalled() const
     {
         return fallback.installed();
+    }
+
+
+    bool ollamaAvailable() const
+    {
+        return ollama.available();
+    }
+
+
+    OllamaHttpResponse ollamaModels() const
+    {
+        return ollama.models();
+    }
+
+
+    OllamaHttpResponse pullOllamaModel() const
+    {
+        return ollama.pullRecommendedModel();
     }
 
 
@@ -2258,6 +3095,136 @@ private:
 
 
         // ====================================================================
+        // GET /ollama/models
+        // ====================================================================
+
+        if (
+            method == "GET"
+            &&
+            path == "/ollama/models"
+        )
+        {
+            const OllamaHttpResponse models =
+                router.ollamaModels();
+
+
+            if (!models.success)
+            {
+                sendJson(
+                    client,
+                    503,
+                    "Service Unavailable",
+                    "{\"error\":\""
+                    + jsonEscape(models.error)
+                    + "\"}"
+                );
+            }
+
+            else
+            {
+                sendJson(
+                    client,
+                    200,
+                    "OK",
+                    models.body
+                );
+            }
+
+
+            closeClient(
+                client
+            );
+
+
+            return;
+        }
+
+
+        // ====================================================================
+        // POST /ollama/pull
+        // ====================================================================
+
+        if (
+            method == "POST"
+            &&
+            path == "/ollama/pull"
+        )
+        {
+            const std::string requestedModel =
+                jsonString(
+                    body,
+                    "model"
+                );
+
+
+            if (
+                requestedModel
+                !=
+                MythicalConfig::OLLAMA_RECOMMENDED_MODEL
+            )
+            {
+                sendJson(
+                    client,
+                    400,
+                    "Bad Request",
+                    "{\"error\":\"Only the recommended local model can be downloaded from this UI: "
+                    + std::string(
+                        MythicalConfig::OLLAMA_RECOMMENDED_MODEL
+                    )
+                    + ".\"}"
+                );
+
+
+                closeClient(
+                    client
+                );
+
+
+                return;
+            }
+
+
+            const OllamaHttpResponse pull =
+                router.pullOllamaModel();
+
+
+            if (!pull.success)
+            {
+                sendJson(
+                    client,
+                    503,
+                    "Service Unavailable",
+                    "{\"error\":\""
+                    + jsonEscape(pull.error)
+                    + "\"}"
+                );
+            }
+
+            else
+            {
+                sendJson(
+                    client,
+                    200,
+                    "OK",
+                    "{\"success\":true,\"model\":\""
+                    + std::string(
+                        MythicalConfig::OLLAMA_RECOMMENDED_MODEL
+                    )
+                    + "\"}"
+                );
+            }
+
+
+            closeClient(
+                client
+            );
+
+
+            return;
+        }
+
+
+        // ====================================================================
         // GET /status
         // ====================================================================
 
@@ -2267,6 +3234,10 @@ private:
             path == "/status"
         )
         {
+            const bool ollamaAvailable =
+                router.ollamaAvailable();
+
+
             const std::string body =
 
                 std::string("{")
@@ -2319,6 +3290,18 @@ private:
 
                 + "\"robloxModel\":\""
                 + MythicalConfig::XIRE_MODEL
+                + "\","
+
+                + "\"ollamaAvailable\":"
+                + (
+                    ollamaAvailable
+                        ? "true"
+                        : "false"
+                )
+                + ","
+
+                + "\"ollamaRecommendedModel\":\""
+                + MythicalConfig::OLLAMA_RECOMMENDED_MODEL
                 + "\""
 
                 + "}";
@@ -2371,6 +3354,12 @@ private:
                     "message"
                 );
 
+            const std::string localModel =
+                jsonString(
+                    body,
+                    "localModel"
+                );
+
 
             if (
                 selectedModel.empty()
@@ -2401,7 +3390,8 @@ private:
                 router.generate(
                     selectedModel,
                     selectedEffort,
-                    message
+                    message,
+                    localModel
                 );
 
 
@@ -2798,6 +3788,18 @@ void printStatus(
         )
         << "\n"
 
+        << "Ollama local backend: "
+        << (
+            router.ollamaAvailable()
+                ? "available"
+                : "not running"
+        )
+        << "\n"
+
+        << "Recommended local model: "
+        << MythicalConfig::OLLAMA_RECOMMENDED_MODEL
+        << "\n"
+
         << "Freyku primary: "
         << MythicalConfig::FREYKU_MODEL
         << "\n"
@@ -2830,6 +3832,7 @@ int interactiveMode()
         << "freyku <message>\n"
         << "xire <message>\n"
         << "roblox <message>\n"
+        << "ollama <message>\n"
         << "exit\n\n";
 
 
@@ -2960,6 +3963,24 @@ int interactiveMode()
         {
             model =
                 "roblox";
+
+
+            message =
+                input.substr(
+                    7
+                );
+        }
+
+        else if (
+            input.rfind(
+                "ollama ",
+                0
+            )
+            == 0
+        )
+        {
+            model =
+                "ollama";
 
 
             message =
@@ -3167,6 +4188,8 @@ int main(
                 command == "xire"
                 ||
                 command == "roblox"
+                ||
+                command == "ollama"
             )
             {
                 return directCommand(
