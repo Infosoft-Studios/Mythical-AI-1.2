@@ -1,1027 +1,1084 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+>
 
-    <title>Mythical AI</title>
+<title>Mythical AI</title>
 
-    <style>
-        /* =========================================================
-           MYTHICAL AI
-           Single-file Interface
-        ========================================================= */
+<style>
 
-        :root {
-            --bg: #ffffff;
-            --surface: #f7f7f8;
-            --surface-hover: #eeeeef;
-            --surface-active: #e7e7e9;
+:root {
+    color-scheme: dark;
 
-            --border: #e5e5e7;
-            --border-dark: #d4d4d7;
+    --bg: #0d0d0e;
+    --sidebar: #111112;
+    --panel: #151516;
+    --panel-hover: #1a1a1c;
+    --selected: #202022;
 
-            --text: #18181b;
-            --text-soft: #6f7077;
-            --text-faint: #a1a1a8;
+    --border: #262628;
+    --border-soft: #1d1d1f;
 
-            --accent: #7165ff;
-            --accent-soft: #eeeaff;
+    --text: #ededee;
+    --text-secondary: #a0a0a6;
+    --text-muted: #64646a;
 
-            --success: #32a866;
-            --danger: #e25555;
+    --success: #58ad78;
+    --danger: #d26767;
 
-            --sidebar-width: 218px;
+    --sidebar-width: 252px;
 
-            --radius-sm: 7px;
-            --radius-md: 11px;
-            --radius-lg: 15px;
+    font-family:
+        Inter,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+}
 
-            font-family:
-                Inter,
-                -apple-system,
-                BlinkMacSystemFont,
-                "Segoe UI",
-                sans-serif;
-        }
 
+* {
+    box-sizing: border-box;
+}
 
-        * {
-            box-sizing: border-box;
-        }
 
+html,
+body {
+    margin: 0;
 
-        html,
-        body {
-            margin: 0;
-            width: 100%;
-            height: 100%;
-        }
+    width: 100%;
+    height: 100%;
 
+    background: var(--bg);
+    color: var(--text);
 
-        body {
-            background: var(--bg);
-            color: var(--text);
-            overflow: hidden;
-        }
+    overflow: hidden;
+}
 
 
-        button,
-        textarea,
-        select {
-            font: inherit;
-        }
+button,
+textarea,
+select,
+input {
+    font: inherit;
+}
 
 
-        button {
-            color: inherit;
-        }
+button {
+    color: inherit;
+}
 
 
-        /* =========================================================
-           APPLICATION
-        ========================================================= */
+/* ============================================================
+   APP
+============================================================ */
 
-        .app {
-            width: 100%;
-            height: 100vh;
+.app {
+    width: 100%;
+    height: 100vh;
 
-            display: grid;
+    display: grid;
 
-            grid-template-rows:
-                34px
-                1fr;
-        }
+    grid-template-columns:
+        var(--sidebar-width)
+        minmax(0, 1fr);
+}
 
 
-        /* =========================================================
-           TITLE BAR
-        ========================================================= */
+/* ============================================================
+   SIDEBAR
+============================================================ */
 
-        .titlebar {
-            height: 34px;
+.sidebar {
+    min-width: 0;
+    min-height: 0;
 
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+    display: flex;
+    flex-direction: column;
 
-            padding: 0 10px;
+    background: var(--sidebar);
 
-            background: #f5f6f8;
+    border-right:
+        1px solid var(--border-soft);
+}
 
-            border-bottom:
-                1px solid var(--border);
 
-            user-select: none;
-        }
+.sidebar-top {
+    padding:
+        11px
+        9px
+        7px;
+}
 
 
-        .titlebar-left,
-        .titlebar-right {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+/* ============================================================
+   BRAND
+============================================================ */
 
+.brand-row {
+    height: 34px;
 
-        .app-logo {
-            width: 18px;
-            height: 18px;
+    display: flex;
+    align-items: center;
 
-            display: grid;
-            place-items: center;
+    gap: 9px;
 
-            background:
-                linear-gradient(
-                    135deg,
-                    #8e7cff,
-                    #5f53ef
-                );
+    padding:
+        0
+        6px;
 
-            border-radius: 5px;
+    margin-bottom:
+        9px;
+}
 
-            color: white;
 
-            font-size: 10px;
-            font-weight: 800;
-        }
+.brand-mark {
+    width: 27px;
+    height: 27px;
 
+    flex: 0 0 auto;
 
-        .app-name {
-            font-size: 12px;
-            font-weight: 600;
-        }
+    display: grid;
+    place-items: center;
+}
 
 
-        .title-action {
-            border: 0;
-            background: transparent;
+.mythical-symbol {
+    width: 25px;
+    height: 25px;
 
-            padding: 5px 7px;
+    overflow: visible;
+}
 
-            border-radius: 6px;
 
-            font-size: 11px;
-            color: var(--text-soft);
+.mythical-ring {
+    fill: none;
 
-            cursor: pointer;
-        }
+    stroke: #747478;
 
+    stroke-width: 1.2;
+}
 
-        .title-action:hover {
-            background: var(--surface-hover);
-            color: var(--text);
-        }
 
+.mythical-sun {
+    fill: #e4e4e6;
 
-        /* =========================================================
-           WORKSPACE
-        ========================================================= */
+    stroke: #e4e4e6;
 
-        .workspace {
-            min-height: 0;
+    stroke-width: 1.55;
 
-            display: grid;
+    stroke-linecap: round;
+}
 
-            grid-template-columns:
-                var(--sidebar-width)
-                1fr;
-        }
 
+.brand-name {
+    font-size: 13px;
 
-        /* =========================================================
-           SIDEBAR
-        ========================================================= */
+    font-weight: 600;
 
-        .sidebar {
-            min-height: 0;
+    letter-spacing: -0.015em;
+}
 
-            display: flex;
-            flex-direction: column;
 
-            background: #f7f7f8;
+.brand-version {
+    margin-left: auto;
 
-            border-right:
-                1px solid var(--border);
-        }
+    color: #59595f;
 
+    font-family:
+        Consolas,
+        "SFMono-Regular",
+        monospace;
 
-        .sidebar-header {
-            height: 46px;
+    font-size: 9px;
+}
 
-            padding: 0 11px;
 
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
+/* ============================================================
+   NEW THREAD
+============================================================ */
 
+.new-thread {
+    width: 100%;
+    height: 34px;
 
-        .sidebar-header span {
-            font-size: 12px;
-            font-weight: 500;
+    display: flex;
+    align-items: center;
 
-            color: #45464d;
-        }
+    gap: 8px;
 
+    padding:
+        0
+        10px;
 
-        .sidebar-tools {
-            display: flex;
-            align-items: center;
-            gap: 3px;
-        }
+    border:
+        1px solid var(--border);
 
+    border-radius: 6px;
 
-        .icon-button {
-            width: 25px;
-            height: 25px;
+    background: #161617;
 
-            border: 0;
-            border-radius: 6px;
+    color: #d5d5d8;
 
-            background: transparent;
+    font-size: 11px;
 
-            color: var(--text-soft);
+    cursor: pointer;
+}
 
-            cursor: pointer;
-        }
 
+.new-thread:hover {
+    background: #1b1b1d;
+}
 
-        .icon-button:hover {
-            background: var(--surface-hover);
-            color: var(--text);
-        }
 
+/* ============================================================
+   SEARCH
+============================================================ */
 
-        .chat-list {
-            flex: 1;
+.search-wrap {
+    padding:
+        4px
+        9px
+        7px;
+}
 
-            overflow-y: auto;
 
-            padding: 0 6px 8px;
-        }
+.search {
+    width: 100%;
+    height: 29px;
 
+    border: none;
+    outline: none;
 
-        .chat-list::-webkit-scrollbar {
-            width: 5px;
-        }
+    padding:
+        0
+        9px;
 
+    border-radius: 5px;
 
-        .chat-list::-webkit-scrollbar-thumb {
-            background: #d0d0d3;
-            border-radius: 10px;
-        }
+    background: #151516;
 
+    color: var(--text);
 
-        .chat-entry {
-            width: 100%;
+    font-size: 10px;
+}
 
-            border: 0;
 
-            background: transparent;
+.search::placeholder {
+    color: #5d5d62;
+}
 
-            text-align: left;
 
-            padding: 9px 8px;
+/* ============================================================
+   SIDEBAR THREADS
+============================================================ */
 
-            margin-bottom: 2px;
+.threads {
+    flex: 1;
 
-            border-radius: 8px;
+    min-height: 0;
 
-            cursor: pointer;
-        }
+    overflow-y: auto;
 
+    padding:
+        0
+        6px;
+}
 
-        .chat-entry:hover {
-            background: var(--surface-hover);
-        }
 
+.section-label {
+    margin:
+        10px
+        8px
+        5px;
 
-        .chat-entry.active {
-            background: #e7e7e9;
-        }
+    color: #606066;
 
+    font-size: 9px;
 
-        .chat-title {
-            display: block;
+    font-weight: 600;
 
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+    letter-spacing: .06em;
 
-            font-size: 12px;
-            font-weight: 500;
-        }
+    text-transform: uppercase;
+}
 
 
-        .chat-time {
-            display: block;
+.thread {
+    width: 100%;
 
-            margin-top: 3px;
+    display: block;
 
-            font-size: 10px;
-            color: var(--text-faint);
-        }
+    padding:
+        7px
+        8px;
 
+    margin-bottom: 1px;
 
-        .sidebar-bottom {
-            padding: 7px;
+    border: none;
 
-            border-top:
-                1px solid var(--border);
-        }
+    border-radius: 5px;
 
+    background: transparent;
 
-        .settings-button {
-            width: 100%;
+    text-align: left;
 
-            display: flex;
-            align-items: center;
-            gap: 8px;
+    cursor: pointer;
+}
 
-            padding: 8px;
 
-            border: 0;
-            border-radius: 7px;
+.thread:hover {
+    background: var(--panel-hover);
+}
 
-            background: transparent;
 
-            font-size: 11px;
+.thread.active {
+    background: var(--selected);
+}
 
-            cursor: pointer;
-        }
 
+.thread-name {
+    display: block;
 
-        .settings-button:hover {
-            background: var(--surface-hover);
-        }
+    color: #d1d1d4;
 
+    font-size: 11px;
 
-        /* =========================================================
-           MAIN AREA
-        ========================================================= */
+    white-space: nowrap;
 
-        .main {
-            min-width: 0;
-            min-height: 0;
+    overflow: hidden;
 
-            position: relative;
+    text-overflow: ellipsis;
+}
 
-            display: grid;
 
-            grid-template-rows:
-                44px
-                1fr;
-        }
+.thread-meta {
+    display: block;
 
+    margin-top: 3px;
 
-        /* =========================================================
-           CHAT HEADER
-        ========================================================= */
+    color: #5d5d63;
 
-        .chat-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+    font-size: 9px;
+}
 
-            padding: 0 14px;
 
-            border-bottom:
-                1px solid var(--border);
-        }
+/* ============================================================
+   SIDEBAR FOOTER
+============================================================ */
 
+.sidebar-footer {
+    padding: 7px;
 
-        .conversation-title {
-            font-size: 13px;
-            font-weight: 600;
-        }
+    border-top:
+        1px solid var(--border-soft);
+}
 
 
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-        }
+.sidebar-action {
+    width: 100%;
+    height: 31px;
 
+    border: none;
 
-        .connection-pill {
-            display: flex;
-            align-items: center;
-            gap: 6px;
+    border-radius: 5px;
 
-            padding: 5px 8px;
+    background: transparent;
 
-            background: transparent;
+    text-align: left;
 
-            border:
-                1px solid var(--border);
+    padding:
+        0
+        9px;
 
-            border-radius: 7px;
+    color: #929298;
 
-            font-size: 10px;
-            color: var(--text-soft);
+    font-size: 10px;
 
-            cursor: pointer;
-        }
+    cursor: pointer;
+}
 
 
-        .connection-dot {
-            width: 6px;
-            height: 6px;
+.sidebar-action:hover {
+    color: #d6d6d8;
 
-            border-radius: 50%;
+    background: var(--panel-hover);
+}
 
-            background: var(--text-faint);
-        }
 
+/* ============================================================
+   MAIN
+============================================================ */
 
-        .connection-pill.connected
-        .connection-dot {
-            background: var(--success);
-        }
+.main {
+    position: relative;
 
+    min-width: 0;
+    min-height: 0;
 
-        /* =========================================================
-           CONVERSATION
-        ========================================================= */
+    display: grid;
 
-        .conversation {
-            position: relative;
+    grid-template-rows:
+        46px
+        minmax(0, 1fr);
+}
 
-            min-height: 0;
 
-            overflow-y: auto;
+/* ============================================================
+   TOPBAR
+============================================================ */
 
-            padding:
-                30px
-                24px
-                180px;
-        }
+.topbar {
+    display: flex;
 
+    align-items: center;
+    justify-content: space-between;
 
-        .conversation-inner {
-            width: min(720px, 100%);
+    padding:
+        0
+        15px;
 
-            margin: 0 auto;
-        }
+    border-bottom:
+        1px solid var(--border-soft);
+}
 
 
-        .welcome {
-            margin-top: 12vh;
+.thread-title {
+    max-width: 500px;
 
-            text-align: centre;
-        }
+    color: #dcdcdf;
 
+    font-size: 11px;
 
-        .welcome-logo {
-            width: 42px;
-            height: 42px;
+    font-weight: 500;
 
-            margin: 0 auto 14px;
+    white-space: nowrap;
 
-            display: grid;
-            place-items: center;
+    overflow: hidden;
 
-            border-radius: 12px;
+    text-overflow: ellipsis;
+}
 
-            background:
-                linear-gradient(
-                    135deg,
-                    #9686ff,
-                    #6255e8
-                );
 
-            color: white;
+.connector {
+    height: 25px;
 
-            font-size: 17px;
-            font-weight: 800;
+    display: flex;
+    align-items: center;
 
-            box-shadow:
-                0 8px 25px
-                rgba(103, 89, 235, .18);
-        }
+    gap: 6px;
 
+    padding:
+        0
+        8px;
 
-        .welcome h2 {
-            margin: 0;
+    border:
+        1px solid var(--border);
 
-            font-size: 20px;
-            font-weight: 600;
-        }
+    border-radius: 5px;
 
+    color: #85858b;
 
-        .welcome p {
-            margin:
-                7px auto 0;
+    font-size: 9px;
+}
 
-            max-width: 450px;
 
-            color: var(--text-soft);
+.connector-dot {
+    width: 5px;
+    height: 5px;
 
-            font-size: 12px;
-            line-height: 1.55;
-        }
+    border-radius: 50%;
 
+    background: #65656b;
+}
 
-        /* =========================================================
-           MESSAGES
-        ========================================================= */
 
-        .message {
-            margin-bottom: 18px;
+.connector.connected
+.connector-dot {
+    background: var(--success);
+}
 
-            display: flex;
-        }
 
+.connector.error
+.connector-dot {
+    background: var(--danger);
+}
 
-        .message.user {
-            justify-content: flex-end;
-        }
 
+/* ============================================================
+   WORKSPACE
+============================================================ */
 
-        .message.assistant {
-            justify-content: flex-start;
-        }
+.workspace {
+    min-height: 0;
 
+    overflow-y: auto;
 
-        .message-bubble {
-            max-width: 72%;
+    padding:
+        36px
+        28px
+        185px;
+}
 
-            padding:
-                11px
-                13px;
 
-            border-radius:
-                12px;
+.conversation {
+    width:
+        min(760px, 100%);
 
-            font-size: 12px;
+    margin:
+        0 auto;
+}
 
-            line-height: 1.55;
 
-            white-space: pre-wrap;
+/* ============================================================
+   INITIAL STATE
+============================================================ */
 
-            word-break: break-word;
-        }
+.empty {
+    padding-top: 16vh;
+}
 
 
-        .message.user
-        .message-bubble {
-            background: #ededee;
+.empty-title {
+    margin: 0;
 
-            border-bottom-right-radius: 5px;
-        }
+    color: #ebebed;
 
+    font-size: 23px;
 
-        .message.assistant
-        .message-bubble {
-            padding-left: 0;
+    font-weight: 500;
 
-            background: transparent;
-        }
+    letter-spacing: -.035em;
+}
 
 
-        .model-label {
-            margin-bottom: 5px;
+.empty-description {
+    max-width: 500px;
 
-            color: var(--text-soft);
+    margin-top: 8px;
 
-            font-size: 10px;
-            font-weight: 600;
-        }
+    color: #818187;
 
+    font-size: 11px;
 
-        .error-message {
-            margin:
-                -4px 0
-                18px;
+    line-height: 1.6;
+}
 
-            color: var(--danger);
 
-            font-size: 11px;
-        }
+.quick-actions {
+    display: flex;
+    flex-wrap: wrap;
 
+    gap: 6px;
 
-        /* =========================================================
-           COMPOSER
-        ========================================================= */
+    margin-top: 22px;
+}
 
-        .composer-wrap {
-            position: absolute;
 
-            left: 50%;
-            bottom: 18px;
+.quick-action {
+    height: 28px;
 
-            width:
-                min(660px, calc(100% - 40px));
+    padding:
+        0
+        9px;
 
-            transform:
-                translateX(-50%);
+    border:
+        1px solid var(--border);
 
-            z-index: 20;
-        }
+    border-radius: 5px;
 
+    background: transparent;
 
-        .composer {
-            background:
-                rgba(255, 255, 255, .96);
+    color: #85858b;
 
-            border:
-                1px solid var(--border-dark);
+    font-size: 9px;
 
-            border-radius: 14px;
+    cursor: pointer;
+}
 
-            box-shadow:
-                0 5px 22px
-                rgba(0, 0, 0, .06);
 
-            backdrop-filter:
-                blur(12px);
+.quick-action:hover {
+    background: #161617;
 
-            overflow: hidden;
-        }
+    color: #c7c7ca;
+}
 
 
-        #prompt {
-            width: 100%;
-            min-height: 62px;
-            max-height: 180px;
+/* ============================================================
+   MESSAGE
+============================================================ */
 
-            resize: none;
+.message {
+    margin-bottom: 28px;
+}
 
-            outline: none;
-            border: 0;
 
-            padding:
-                13px
-                14px
-                6px;
+.message-header {
+    display: flex;
+    align-items: center;
 
-            background: transparent;
+    gap: 7px;
 
-            color: var(--text);
+    margin-bottom: 8px;
 
-            font-size: 12px;
+    color: #a7a7ac;
 
-            line-height: 1.45;
-        }
+    font-size: 9px;
 
+    font-weight: 600;
+}
 
-        #prompt::placeholder {
-            color: #aaaab0;
-        }
 
+.message.user
+.message-header {
+    color: #66666c;
+}
 
-        .composer-controls {
-            display: flex;
-            align-items: centre;
-            justify-content: space-between;
 
-            padding:
-                5px 7px
-                7px;
-        }
+.model-indicator {
+    width: 5px;
+    height: 5px;
 
+    border-radius: 1px;
 
-        .composer-left {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
+    background: #d7d7d9;
+}
 
 
-        .composer-select {
-            height: 27px;
+.message-body {
+    color: #d0d0d3;
 
-            padding:
-                0 7px;
+    font-size: 12px;
 
-            border: 0;
-            border-radius: 6px;
+    line-height: 1.7;
 
-            outline: none;
+    white-space: pre-wrap;
 
-            background: transparent;
+    overflow-wrap: anywhere;
+}
 
-            color: var(--text-soft);
 
-            font-size: 10px;
+.message.user
+.message-body {
+    color: #98989e;
+}
 
-            cursor: pointer;
-        }
 
+.message-error {
+    color: #dc6e6e;
+}
 
-        .composer-select:hover {
-            background: var(--surface);
-        }
 
+/* ============================================================
+   THINKING
+============================================================ */
 
-        .attach-button {
-            width: 28px;
-            height: 28px;
+.thinking {
+    display: flex;
+    align-items: center;
 
-            border: 0;
-            border-radius: 7px;
+    gap: 7px;
 
-            background: transparent;
+    color: #69696f;
 
-            font-size: 15px;
-            color: var(--text-soft);
+    font-size: 10px;
+}
 
-            cursor: pointer;
-        }
 
+.thinking-indicator {
+    width: 5px;
+    height: 5px;
 
-        .attach-button:hover {
-            background: var(--surface);
-        }
+    border-radius: 50%;
 
+    background: #929297;
 
-        .send-button {
-            width: 29px;
-            height: 29px;
+    animation:
+        thinkingPulse
+        1.3s
+        ease-in-out
+        infinite;
+}
 
-            display: grid;
-            place-items: center;
 
-            border: 0;
-            border-radius: 50%;
+@keyframes thinkingPulse {
 
-            background: #19191b;
+    0%,
+    100% {
+        opacity: .2;
+    }
 
-            color: white;
+    50% {
+        opacity: 1;
+    }
 
-            cursor: pointer;
+}
 
-            transition:
-                opacity .15s ease,
-                transform .15s ease;
-        }
 
+/* ============================================================
+   COMPOSER
+============================================================ */
 
-        .send-button:hover {
-            transform: translateY(-1px);
-        }
+.composer-position {
+    position: absolute;
 
+    left: 50%;
+    bottom: 20px;
 
-        .send-button:disabled {
-            opacity: .25;
-            cursor: default;
-            transform: none;
-        }
+    z-index: 20;
 
+    width:
+        min(720px, calc(100% - 46px));
 
-        /* =========================================================
-           MODEL POPUP INFO
-        ========================================================= */
+    transform:
+        translateX(-50%);
+}
 
-        .backend-strip {
-            position: absolute;
 
-            bottom: -20px;
-            left: 8px;
+.composer {
+    overflow: hidden;
 
-            font-size: 9px;
-            color: var(--text-faint);
-        }
+    border:
+        1px solid #303033;
 
+    border-radius: 9px;
 
-        /* =========================================================
-           MODAL
-        ========================================================= */
+    background: #171718;
 
-        .overlay {
-            position: absolute;
-            inset: 0;
+    box-shadow:
+        0 14px 45px
+        rgba(0, 0, 0, .3);
+}
 
-            z-index: 100;
 
-            display: none;
+.prompt {
+    width: 100%;
 
-            align-items: center;
-            justify-content: center;
+    min-height: 70px;
+    max-height: 210px;
 
-            background:
-                rgba(0, 0, 0, .16);
-        }
+    resize: none;
 
+    border: none;
+    outline: none;
 
-        .overlay.open {
-            display: flex;
-        }
+    padding:
+        13px
+        13px
+        8px;
 
+    background: transparent;
 
-        .modal {
-            width:
-                min(410px, calc(100% - 32px));
+    color: #e7e7e9;
 
-            padding: 18px;
+    font-size: 12px;
 
-            background: white;
+    line-height: 1.5;
+}
 
-            border:
-                1px solid var(--border);
 
-            border-radius: 14px;
+.prompt::placeholder {
+    color: #606066;
+}
 
-            box-shadow:
-                0 16px 60px
-                rgba(0, 0, 0, .14);
-        }
 
+.composer-footer {
+    min-height: 39px;
 
-        .modal h3 {
-            margin:
-                0 0 6px;
+    display: flex;
 
-            font-size: 15px;
-        }
+    align-items: center;
+    justify-content: space-between;
 
+    padding:
+        0
+        7px;
+}
 
-        .modal p {
-            margin:
-                0 0 16px;
 
-            font-size: 11px;
-            color: var(--text-soft);
+.composer-options {
+    display: flex;
+    align-items: center;
 
-            line-height: 1.5;
-        }
+    gap: 2px;
+}
 
 
-        .setting-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+.composer-select {
+    height: 26px;
 
-            padding:
-                10px 0;
+    border: none;
+    outline: none;
 
-            border-top:
-                1px solid var(--border);
+    border-radius: 5px;
 
-            font-size: 11px;
-        }
+    padding:
+        0
+        7px;
 
+    background: transparent;
 
-        .toggle {
-            width: 34px;
-            height: 19px;
+    color: #88888e;
 
-            padding: 2px;
+    font-size: 9px;
 
-            border: 0;
+    cursor: pointer;
+}
 
-            border-radius: 20px;
 
-            background: #d1d1d5;
+.composer-select:hover {
+    color: #c8c8cb;
 
-            cursor: pointer;
-        }
+    background: #212123;
+}
 
 
-        .toggle::after {
-            content: "";
+.composer-select option {
+    color: #dddddf;
 
-            display: block;
+    background: #19191b;
+}
 
-            width: 15px;
-            height: 15px;
 
-            border-radius: 50%;
+.send {
+    width: 28px;
+    height: 28px;
 
-            background: white;
+    display: grid;
+    place-items: center;
 
-            transition:
-                transform .18s ease;
-        }
+    border: none;
 
+    border-radius: 6px;
 
-        .toggle.active {
-            background: var(--accent);
-        }
+    background: #eaeaec;
 
+    color: #111112;
 
-        .toggle.active::after {
-            transform:
-                translateX(15px);
-        }
+    font-size: 14px;
 
+    cursor: pointer;
+}
 
-        .modal-close {
-            width: 100%;
 
-            margin-top: 14px;
+.send:disabled {
+    opacity: .22;
 
-            padding: 8px;
+    cursor: default;
+}
 
-            border:
-                1px solid var(--border);
 
-            border-radius: 8px;
+.runtime-status {
+    margin-top: 6px;
 
-            background: var(--surface);
+    padding-left: 2px;
 
-            cursor: pointer;
-        }
+    color: #5c5c62;
 
+    font-size: 9px;
+}
 
-        /* =========================================================
-           RESPONSIVE
-        ========================================================= */
 
-        @media (max-width: 700px) {
+/* ============================================================
+   SETTINGS
+============================================================ */
 
-            :root {
-                --sidebar-width: 150px;
-            }
+.settings-backdrop {
+    position: absolute;
 
+    inset: 0;
 
-            .chat-time {
-                display: none;
-            }
+    z-index: 100;
 
+    display: none;
 
-            .titlebar-right
-            .title-action:first-child {
-                display: none;
-            }
+    align-items: center;
+    justify-content: center;
 
+    background:
+        rgba(0, 0, 0, .53);
 
-            .message-bubble {
-                max-width: 88%;
-            }
+    backdrop-filter:
+        blur(3px);
+}
 
-        }
 
+.settings-backdrop.visible {
+    display: flex;
+}
 
-        @media (max-width: 520px) {
 
-            .workspace {
-                grid-template-columns: 1fr;
-            }
+.settings {
+    width:
+        min(430px, calc(100% - 28px));
 
+    border:
+        1px solid #303034;
 
-            .sidebar {
-                display: none;
-            }
+    border-radius: 9px;
 
+    overflow: hidden;
 
-            .composer-wrap {
-                width:
-                    calc(100% - 20px);
+    background: #171718;
 
-                bottom: 10px;
-            }
+    box-shadow:
+        0 24px 80px
+        rgba(0, 0, 0, .55);
+}
 
-        }
 
+.settings-title {
+    padding:
+        14px
+        15px;
 
-        /* =========================================================
-           DARK MODE
-        ========================================================= */
+    border-bottom:
+        1px solid var(--border);
 
-        body.dark {
-            --bg: #161719;
-            --surface: #202124;
-            --surface-hover: #28292d;
-            --surface-active: #303136;
+    font-size: 12px;
 
-            --border: #2c2d31;
-            --border-dark: #3a3b40;
+    font-weight: 600;
+}
 
-            --text: #f2f2f3;
-            --text-soft: #a4a5ab;
-            --text-faint: #6e7077;
 
-            background: var(--bg);
-        }
+.settings-body {
+    padding:
+        7px
+        15px;
+}
 
 
-        body.dark .titlebar,
-        body.dark .sidebar {
-            background: #1c1d20;
-        }
+.settings-row {
+    min-height: 44px;
 
+    display: flex;
 
-        body.dark .composer,
-        body.dark .modal {
-            background:
-                rgba(29, 30, 33, .97);
-        }
+    align-items: center;
+    justify-content: space-between;
 
+    gap: 14px;
 
-        body.dark .message.user
-        .message-bubble {
-            background: #292a2e;
-        }
+    border-bottom:
+        1px solid var(--border-soft);
+}
 
 
-        body.dark .send-button {
-            background: #f0f0f2;
-            color: #171719;
-        }
+.settings-row:last-child {
+    border-bottom: none;
+}
 
-    </style>
+
+.settings-name {
+    color: #ceced1;
+
+    font-size: 10px;
+}
+
+
+.settings-value {
+    max-width: 260px;
+
+    color: #7a7a80;
+
+    font-family:
+        Consolas,
+        "SFMono-Regular",
+        monospace;
+
+    font-size: 9px;
+
+    text-align: right;
+
+    overflow-wrap: anywhere;
+}
+
+
+.settings-footer {
+    display: flex;
+
+    justify-content: flex-end;
+
+    padding:
+        9px
+        15px
+        13px;
+}
+
+
+.done {
+    height: 28px;
+
+    padding:
+        0
+        12px;
+
+    border:
+        1px solid #343438;
+
+    border-radius: 5px;
+
+    background: #212123;
+
+    color: #cccccf;
+
+    font-size: 9px;
+
+    cursor: pointer;
+}
+
+
+.done:hover {
+    background: #28282b;
+}
+
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+
+@media (max-width: 700px) {
+
+    :root {
+        --sidebar-width: 190px;
+    }
+
+}
+
+
+@media (max-width: 540px) {
+
+    .app {
+        grid-template-columns: 1fr;
+    }
+
+
+    .sidebar {
+        display: none;
+    }
+
+
+    .workspace {
+        padding:
+            25px
+            16px
+            170px;
+    }
+
+
+    .composer-position {
+        width:
+            calc(100% - 18px);
+
+        bottom: 9px;
+    }
+
+}
+
+</style>
 </head>
 
 
@@ -1029,361 +1086,520 @@
 
 <div class="app">
 
-    <!-- =====================================================
-         TOP BAR
-    ====================================================== -->
+    <!-- ========================================================
+         SIDEBAR
+    ========================================================= -->
 
-    <header class="titlebar">
+    <aside class="sidebar">
 
-        <div class="titlebar-left">
+        <div class="sidebar-top">
 
-            <div class="app-logo">
-                M
-            </div>
+            <!-- =================================================
+                 MYTHICAL BRAND
+            ================================================== -->
 
-            <span class="app-name">
-                Mythical AI
-            </span>
+            <div class="brand-row">
 
-        </div>
+                <div
+                    class="brand-mark"
+                    aria-label="Mythical AI"
+                >
 
-
-        <div class="titlebar-right">
-
-            <button
-                class="title-action"
-                type="button"
-                id="explorer-button"
-            >
-                ◫ Explorer
-            </button>
-
-            <button
-                class="title-action"
-                type="button"
-                id="playtest-button"
-            >
-                ▷ Playtest
-            </button>
-
-        </div>
-
-    </header>
-
-
-    <!-- =====================================================
-         APPLICATION WORKSPACE
-    ====================================================== -->
-
-    <div class="workspace">
-
-        <!-- =================================================
-             CHAT SIDEBAR
-        ================================================== -->
-
-        <aside class="sidebar">
-
-            <div class="sidebar-header">
-
-                <span>Chats</span>
-
-                <div class="sidebar-tools">
-
-                    <button
-                        id="new-chat"
-                        class="icon-button"
-                        type="button"
-                        title="New chat"
+                    <svg
+                        class="mythical-symbol"
+                        viewBox="0 0 32 32"
+                        aria-hidden="true"
                     >
-                        +
-                    </button>
+
+                        <!-- Outer circle -->
+
+                        <circle
+                            class="mythical-ring"
+                            cx="16"
+                            cy="16"
+                            r="14"
+                        />
+
+
+                        <!-- Original Mythical radial sun -->
+
+                        <g class="mythical-sun">
+
+                            <line
+                                x1="16"
+                                y1="7"
+                                x2="16"
+                                y2="12"
+                            />
+
+                            <line
+                                x1="16"
+                                y1="20"
+                                x2="16"
+                                y2="25"
+                            />
+
+                            <line
+                                x1="7"
+                                y1="16"
+                                x2="12"
+                                y2="16"
+                            />
+
+                            <line
+                                x1="20"
+                                y1="16"
+                                x2="25"
+                                y2="16"
+                            />
+
+                            <line
+                                x1="9.6"
+                                y1="9.6"
+                                x2="13.1"
+                                y2="13.1"
+                            />
+
+                            <line
+                                x1="18.9"
+                                y1="18.9"
+                                x2="22.4"
+                                y2="22.4"
+                            />
+
+                            <line
+                                x1="22.4"
+                                y1="9.6"
+                                x2="18.9"
+                                y2="13.1"
+                            />
+
+                            <line
+                                x1="13.1"
+                                y1="18.9"
+                                x2="9.6"
+                                y2="22.4"
+                            />
+
+                            <circle
+                                cx="16"
+                                cy="16"
+                                r="2.8"
+                            />
+
+                        </g>
+
+                    </svg>
 
                 </div>
 
+
+                <div class="brand-name">
+                    Mythical
+                </div>
+
+
+                <div class="brand-version">
+                    1.2
+                </div>
+
+            </div>
+
+
+            <button
+                id="new-thread"
+                class="new-thread"
+                type="button"
+            >
+                <span>＋</span>
+                New thread
+            </button>
+
+        </div>
+
+
+        <!-- =====================================================
+             SEARCH
+        ====================================================== -->
+
+        <div class="search-wrap">
+
+            <input
+                id="thread-search"
+                class="search"
+                type="search"
+                placeholder="Search threads"
+                autocomplete="off"
+            >
+
+        </div>
+
+
+        <!-- =====================================================
+             THREADS
+        ====================================================== -->
+
+        <div
+            id="threads"
+            class="threads"
+        >
+
+            <div class="section-label">
+                Threads
+            </div>
+
+
+            <button
+                class="thread active"
+                type="button"
+            >
+
+                <span class="thread-name">
+                    New task
+                </span>
+
+                <span class="thread-meta">
+                    Freyku · current
+                </span>
+
+            </button>
+
+        </div>
+
+
+        <!-- =====================================================
+             FOOTER
+        ====================================================== -->
+
+        <div class="sidebar-footer">
+
+            <button
+                id="settings-button"
+                class="sidebar-action"
+                type="button"
+            >
+                Settings
+            </button>
+
+        </div>
+
+    </aside>
+
+
+
+    <!-- ========================================================
+         MAIN
+    ========================================================= -->
+
+    <main class="main">
+
+        <!-- =====================================================
+             TOPBAR
+        ====================================================== -->
+
+        <header class="topbar">
+
+            <div
+                id="thread-title"
+                class="thread-title"
+            >
+                New task
             </div>
 
 
             <div
-                id="chat-list"
-                class="chat-list"
+                id="connector"
+                class="connector"
             >
 
-                <button
-                    class="chat-entry active"
-                    type="button"
-                >
+                <span class="connector-dot"></span>
 
-                    <span class="chat-title">
-                        Untitled
-                    </span>
-
-                    <span class="chat-time">
-                        Just now
-                    </span>
-
-                </button>
+                <span id="connector-label">
+                    Connecting
+                </span>
 
             </div>
 
-
-            <div class="sidebar-bottom">
-
-                <button
-                    id="settings-button"
-                    class="settings-button"
-                    type="button"
-                >
-                    ⚙ Settings
-                </button>
-
-            </div>
-
-        </aside>
+        </header>
 
 
 
-        <!-- =================================================
-             MAIN CHAT
-        ================================================== -->
+        <!-- =====================================================
+             WORKSPACE
+        ====================================================== -->
 
-        <main class="main">
+        <section
+            id="workspace"
+            class="workspace"
+        >
 
-            <!-- CHAT HEADER -->
-
-            <div class="chat-header">
-
-                <div
-                    id="conversation-title"
-                    class="conversation-title"
-                >
-                    Untitled
-                </div>
-
-
-                <div class="header-actions">
-
-                    <button
-                        id="mcp-button"
-                        class="connection-pill"
-                        type="button"
-                    >
-
-                        <span
-                            class="connection-dot"
-                        ></span>
-
-                        <span id="mcp-label">
-                            Roblox Studio
-                        </span>
-
-                    </button>
-
-                </div>
-
-            </div>
-
-
-
-            <!-- CONVERSATION -->
-
-            <section
+            <div
                 id="conversation"
                 class="conversation"
             >
 
                 <div
-                    id="conversation-inner"
-                    class="conversation-inner"
+                    id="empty-state"
+                    class="empty"
                 >
 
-                    <div
-                        id="welcome"
-                        class="welcome"
-                    >
+                    <h1 class="empty-title">
+                        What should Mythical build?
+                    </h1>
 
-                        <div class="welcome-logo">
-                            M
-                        </div>
 
-                        <h2>
-                            What are we building?
-                        </h2>
-
-                        <p>
-                            Choose Freyku or Xire and start building
-                            with Mythical AI. Connect Roblox Studio
-                            when you want Mythical to work with your
-                            project.
-                        </p>
-
+                    <div class="empty-description">
+                        Start a development task, inspect a problem,
+                        design a system, or work directly with your
+                        Roblox project.
                     </div>
 
-                </div>
 
-            </section>
+                    <div class="quick-actions">
 
-
-
-            <!-- =================================================
-                 COMPOSER
-            ================================================== -->
-
-            <div class="composer-wrap">
-
-                <div class="composer">
-
-                    <textarea
-                        id="prompt"
-                        rows="1"
-                        placeholder="Describe what you want to build..."
-                        aria-label="Message Mythical AI"
-                    ></textarea>
-
-
-                    <div class="composer-controls">
-
-                        <div class="composer-left">
-
-                            <button
-                                id="attach-button"
-                                class="attach-button"
-                                type="button"
-                                title="Attach"
-                            >
-                                ⛓
-                            </button>
-
-
-                            <select
-                                id="model-select"
-                                class="composer-select"
-                                aria-label="Model"
-                            >
-
-                                <option value="freyku">
-                                    Freyku
-                                </option>
-
-                                <option value="xire">
-                                    Xire
-                                </option>
-
-                            </select>
-
-
-                            <select
-                                id="effort-select"
-                                class="composer-select"
-                                aria-label="Reasoning effort"
-                            >
-
-                                <option value="light">
-                                    Light effort
-                                </option>
-
-                                <option
-                                    value="medium"
-                                    selected
-                                >
-                                    Medium effort
-                                </option>
-
-                                <option value="high">
-                                    High effort
-                                </option>
-
-                                <option value="max">
-                                    Max effort
-                                </option>
-
-                            </select>
-
-                        </div>
+                        <button
+                            class="quick-action"
+                            data-prompt="Help me debug this system."
+                            type="button"
+                        >
+                            Debug
+                        </button>
 
 
                         <button
-                            id="send-button"
-                            class="send-button"
+                            class="quick-action"
+                            data-prompt="Review the architecture of this project."
                             type="button"
-                            title="Send"
-                            disabled
                         >
-                            ↑
+                            Review architecture
+                        </button>
+
+
+                        <button
+                            class="quick-action"
+                            data-prompt="Help me build a new Roblox system."
+                            type="button"
+                        >
+                            Build a system
                         </button>
 
                     </div>
 
                 </div>
 
-
-                <div
-                    id="backend-strip"
-                    class="backend-strip"
-                >
-                    Backend not connected
-                </div>
-
             </div>
 
+        </section>
 
 
-            <!-- =================================================
-                 SETTINGS
-            ================================================== -->
 
-            <div
-                id="settings-overlay"
-                class="overlay"
-            >
+        <!-- =====================================================
+             COMPOSER
+        ====================================================== -->
 
-                <div class="modal">
+        <div class="composer-position">
 
-                    <h3>
-                        Mythical Settings
-                    </h3>
+            <div class="composer">
 
-                    <p>
-                        Interface preferences and model behaviour.
-                        System connections will be controlled by
-                        the Mythical global connector.
-                    </p>
+                <textarea
+                    id="prompt"
+                    class="prompt"
+                    rows="1"
+                    placeholder="Describe a task..."
+                    spellcheck="true"
+                    aria-label="Message Mythical"
+                ></textarea>
 
 
-                    <div class="setting-row">
+                <div class="composer-footer">
 
-                        <span>
-                            Dark interface
-                        </span>
+                    <div class="composer-options">
 
-                        <button
-                            id="dark-toggle"
-                            class="toggle"
-                            type="button"
-                            aria-label="Toggle dark interface"
-                        ></button>
+                        <select
+                            id="model"
+                            class="composer-select"
+                            aria-label="Model"
+                        >
 
-                    </div>
+                            <option value="freyku">
+                                Freyku
+                            </option>
+
+                            <option value="xire">
+                                Xire
+                            </option>
+
+                        </select>
 
 
-                    <div class="setting-row">
+                        <select
+                            id="effort"
+                            class="composer-select"
+                            aria-label="Effort"
+                        >
 
-                        <span>
-                            Multi-chat
-                        </span>
+                            <option value="low">
+                                Low
+                            </option>
 
-                        <button
-                            id="multichat-toggle"
-                            class="toggle"
-                            type="button"
-                            aria-label="Toggle multi-chat"
-                        ></button>
+                            <option value="medium">
+                                Medium
+                            </option>
+
+                            <option
+                                value="high"
+                                selected
+                            >
+                                High
+                            </option>
+
+                            <option value="xhigh">
+                                XHigh
+                            </option>
+
+                            <option value="max">
+                                Max
+                            </option>
+
+                        </select>
 
                     </div>
 
 
                     <button
-                        id="settings-close"
-                        class="modal-close"
+                        id="send"
+                        class="send"
+                        type="button"
+                        disabled
+                        aria-label="Send"
+                    >
+                        ↑
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <div
+                id="runtime-status"
+                class="runtime-status"
+            >
+                Connecting to Mythical...
+            </div>
+
+        </div>
+
+
+
+        <!-- =====================================================
+             SETTINGS
+        ====================================================== -->
+
+        <div
+            id="settings-backdrop"
+            class="settings-backdrop"
+        >
+
+            <section
+                class="settings"
+                aria-label="Mythical settings"
+            >
+
+                <div class="settings-title">
+                    Settings
+                </div>
+
+
+                <div class="settings-body">
+
+                    <div class="settings-row">
+
+                        <div class="settings-name">
+                            Version
+                        </div>
+
+                        <div
+                            id="settings-version"
+                            class="settings-value"
+                        >
+                            1.2
+                        </div>
+
+                    </div>
+
+
+                    <div class="settings-row">
+
+                        <div class="settings-name">
+                            Freyku backend
+                        </div>
+
+                        <div
+                            id="settings-freyku"
+                            class="settings-value"
+                        >
+                            claude-fable-5-2
+                        </div>
+
+                    </div>
+
+
+                    <div class="settings-row">
+
+                        <div class="settings-name">
+                            Xire backend
+                        </div>
+
+                        <div
+                            id="settings-xire"
+                            class="settings-value"
+                        >
+                            claude-opus-5-5
+                        </div>
+
+                    </div>
+
+
+                    <div class="settings-row">
+
+                        <div class="settings-name">
+                            Claude Code
+                        </div>
+
+                        <div
+                            id="settings-claude"
+                            class="settings-value"
+                        >
+                            Checking
+                        </div>
+
+                    </div>
+
+
+                    <div class="settings-row">
+
+                        <div class="settings-name">
+                            Global connector
+                        </div>
+
+                        <div
+                            id="settings-bridge"
+                            class="settings-value"
+                        >
+                            Checking
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="settings-footer">
+
+                    <button
+                        id="settings-done"
+                        class="done"
                         type="button"
                     >
                         Done
@@ -1391,873 +1607,948 @@
 
                 </div>
 
-            </div>
+            </section>
 
-        </main>
+        </div>
 
-    </div>
+    </main>
 
 </div>
 
 
-
 <script>
 
-    /* =========================================================
-       MYTHICAL AI INTERFACE
-       ---------------------------------------------------------
-       Important:
-
-       This file owns the UI.
-
-       The GLOBAL Mythical connector we build later should
-       replace / extend window.MythicalBridge.
-
-       That connector will become responsible for:
-
-           - Freyku
-           - Xire
-           - language.cpp
-           - tokenizer.cpp
-           - Claude connection
-           - Roblox Studio MCP
-           - Multi-chat
-
-       The interface does NOT pretend those systems are connected
-       until the bridge reports that they actually are.
-    ========================================================= */
-
-
-    (() => {
-
-        "use strict";
-
-
-        /* =====================================================
-           ELEMENTS
-        ====================================================== */
-
-        const prompt =
-            document.getElementById("prompt");
-
-        const sendButton =
-            document.getElementById("send-button");
-
-        const modelSelect =
-            document.getElementById("model-select");
-
-        const effortSelect =
-            document.getElementById("effort-select");
-
-        const conversation =
-            document.getElementById("conversation");
-
-        const conversationInner =
-            document.getElementById("conversation-inner");
-
-        const welcome =
-            document.getElementById("welcome");
-
-        const newChatButton =
-            document.getElementById("new-chat");
-
-        const conversationTitle =
-            document.getElementById("conversation-title");
-
-        const chatList =
-            document.getElementById("chat-list");
-
-        const settingsButton =
-            document.getElementById("settings-button");
-
-        const settingsOverlay =
-            document.getElementById("settings-overlay");
-
-        const settingsClose =
-            document.getElementById("settings-close");
-
-        const darkToggle =
-            document.getElementById("dark-toggle");
-
-        const multiChatToggle =
-            document.getElementById("multichat-toggle");
-
-        const mcpButton =
-            document.getElementById("mcp-button");
-
-        const mcpLabel =
-            document.getElementById("mcp-label");
-
-        const backendStrip =
-            document.getElementById("backend-strip");
-
-        const attachButton =
-            document.getElementById("attach-button");
-
-        const explorerButton =
-            document.getElementById("explorer-button");
-
-        const playtestButton =
-            document.getElementById("playtest-button");
-
-
-        /* =====================================================
-           STATE
-        ====================================================== */
-
-        const state = {
-
-            currentChat: null,
-
-            chats: [],
-
-            mcpConnected: false,
-
-            multiChat: false,
-
-            backendConnected: false,
-
-            sending: false
-
-        };
-
-
-        /* =====================================================
-           GLOBAL BRIDGE
-        ====================================================== */
-
-        /*
-         * The future global connector can overwrite these
-         * functions after the interface starts.
-         */
-
-        if (!window.MythicalBridge) {
-
-            window.MythicalBridge = {
-
-                async sendMessage(request) {
-
-                    throw new Error(
-                        "Mythical global connector is not running."
-                    );
-
-                },
-
-
-                async getStatus() {
-
-                    return {
-
-                        connected: false,
-
-                        mcpConnected: false
-
-                    };
-
-                },
-
-
-                async connectMCP() {
-
-                    throw new Error(
-                        "MCP connector is not available."
-                    );
-
-                },
-
-
-                async openExplorer() {
-
-                    throw new Error(
-                        "Explorer connector is not available."
-                    );
-
-                },
-
-
-                async playtest() {
-
-                    throw new Error(
-                        "Playtest connector is not available."
-                    );
-
-                }
-
-            };
-
-        }
-
-
-        /* =====================================================
-           TEXTAREA
-        ====================================================== */
-
-        function resizePrompt() {
-
-            prompt.style.height = "auto";
-
-            prompt.style.height =
-                Math.min(
-                    prompt.scrollHeight,
-                    180
-                ) + "px";
-
-        }
-
-
-        function updateSendButton() {
-
-            sendButton.disabled =
-                state.sending ||
-                prompt.value.trim().length === 0;
-
-        }
-
-
-        prompt.addEventListener(
-            "input",
-            () => {
-
-                resizePrompt();
-                updateSendButton();
-
-            }
+(() => {
+
+    "use strict";
+
+
+    /* ============================================================
+       LOCAL CONNECTOR
+    ============================================================ */
+
+    const BRIDGE =
+        window.location.origin.startsWith("http")
+            ? window.location.origin
+            : "http://127.0.0.1:17841";
+
+
+    /* ============================================================
+       ELEMENTS
+    ============================================================ */
+
+    const prompt =
+        document.getElementById(
+            "prompt"
+        );
+
+    const send =
+        document.getElementById(
+            "send"
+        );
+
+    const model =
+        document.getElementById(
+            "model"
+        );
+
+    const effort =
+        document.getElementById(
+            "effort"
+        );
+
+    const conversation =
+        document.getElementById(
+            "conversation"
+        );
+
+    const workspace =
+        document.getElementById(
+            "workspace"
+        );
+
+    const connector =
+        document.getElementById(
+            "connector"
+        );
+
+    const connectorLabel =
+        document.getElementById(
+            "connector-label"
+        );
+
+    const runtimeStatus =
+        document.getElementById(
+            "runtime-status"
+        );
+
+    const threadTitle =
+        document.getElementById(
+            "thread-title"
+        );
+
+    const newThread =
+        document.getElementById(
+            "new-thread"
+        );
+
+    const settingsButton =
+        document.getElementById(
+            "settings-button"
+        );
+
+    const settingsBackdrop =
+        document.getElementById(
+            "settings-backdrop"
+        );
+
+    const settingsDone =
+        document.getElementById(
+            "settings-done"
+        );
+
+    const settingsVersion =
+        document.getElementById(
+            "settings-version"
+        );
+
+    const settingsFreyku =
+        document.getElementById(
+            "settings-freyku"
+        );
+
+    const settingsXire =
+        document.getElementById(
+            "settings-xire"
+        );
+
+    const settingsClaude =
+        document.getElementById(
+            "settings-claude"
+        );
+
+    const settingsBridge =
+        document.getElementById(
+            "settings-bridge"
         );
 
 
-        prompt.addEventListener(
-            "keydown",
-            event => {
+    /* ============================================================
+       STATE
+    ============================================================ */
 
-                if (
-                    event.key === "Enter" &&
-                    !event.shiftKey
-                ) {
+    const state = {
 
-                    event.preventDefault();
+        connected:
+            false,
 
-                    if (!sendButton.disabled) {
-                        sendMessage();
-                    }
+        sending:
+            false,
 
-                }
+        messageCount:
+            0
 
-            }
-        );
+    };
 
 
-        /* =====================================================
-           MESSAGES
-        ====================================================== */
+    /* ============================================================
+       TEXTAREA
+    ============================================================ */
 
-        function hideWelcome() {
+    function resizePrompt() {
 
-            if (welcome) {
-                welcome.style.display = "none";
-            }
+        prompt.style.height =
+            "auto";
 
-        }
 
+        prompt.style.height =
+            Math.min(
+                prompt.scrollHeight,
+                210
+            )
+            + "px";
 
-        function appendMessage(
-            role,
-            content,
-            label = null
-        ) {
+    }
 
-            hideWelcome();
 
+    function updateSend() {
 
-            const message =
-                document.createElement("div");
+        send.disabled =
+            state.sending
+            ||
+            !state.connected
+            ||
+            prompt.value.trim().length === 0;
 
-            message.className =
-                `message ${role}`;
+    }
 
 
-            const bubble =
-                document.createElement("div");
-
-            bubble.className =
-                "message-bubble";
-
-
-            if (label) {
-
-                const modelLabel =
-                    document.createElement("div");
-
-                modelLabel.className =
-                    "model-label";
-
-                modelLabel.textContent =
-                    label;
-
-                bubble.appendChild(
-                    modelLabel
-                );
-
-            }
-
-
-            const text =
-                document.createElement("div");
-
-            text.textContent =
-                content;
-
-
-            bubble.appendChild(
-                text
-            );
-
-
-            message.appendChild(
-                bubble
-            );
-
-
-            conversationInner.appendChild(
-                message
-            );
-
-
-            conversation.scrollTop =
-                conversation.scrollHeight;
-
-
-            return message;
-
-        }
-
-
-        function appendError(message) {
-
-            const element =
-                document.createElement("div");
-
-            element.className =
-                "error-message";
-
-            element.textContent =
-                "ⓘ " + message;
-
-
-            conversationInner.appendChild(
-                element
-            );
-
-
-            conversation.scrollTop =
-                conversation.scrollHeight;
-
-        }
-
-
-        /* =====================================================
-           SEND MESSAGE
-        ====================================================== */
-
-        async function sendMessage() {
-
-            const text =
-                prompt.value.trim();
-
-
-            if (
-                !text ||
-                state.sending
-            ) {
-                return;
-            }
-
-
-            const model =
-                modelSelect.value;
-
-            const effort =
-                effortSelect.value;
-
-
-            appendMessage(
-                "user",
-                text
-            );
-
-
-            if (
-                conversationTitle.textContent ===
-                "Untitled"
-            ) {
-
-                conversationTitle.textContent =
-                    text.length > 34
-                        ? text.slice(0, 34) + "…"
-                        : text;
-
-            }
-
-
-            prompt.value = "";
+    prompt.addEventListener(
+        "input",
+        () => {
 
             resizePrompt();
 
-            state.sending = true;
+            updateSend();
 
-            updateSendButton();
-
-
-            backendStrip.textContent =
-                `${model} is thinking...`;
+        }
+    );
 
 
-            try {
+    prompt.addEventListener(
+        "keydown",
+        event => {
 
-                const response =
-                    await window.MythicalBridge
-                        .sendMessage({
+            if (
+                event.key === "Enter"
+                &&
+                !event.shiftKey
+            ) {
 
-                            model,
-                            effort,
-                            message: text,
-                            multiChat:
-                                state.multiChat
-
-                        });
+                event.preventDefault();
 
 
-                if (!response) {
+                if (!send.disabled) {
 
-                    throw new Error(
-                        "The backend returned an empty response."
-                    );
+                    sendMessage();
 
                 }
 
+            }
 
-                const content =
-                    typeof response === "string"
-                        ? response
-                        : response.content;
+        }
+    );
 
 
-                appendMessage(
-                    "assistant",
-                    content,
-                    model === "xire"
-                        ? "Xire"
-                        : "Freyku"
+    /* ============================================================
+       CONNECTOR STATUS
+    ============================================================ */
+
+    function setConnection(
+        connected
+    ) {
+
+        state.connected =
+            connected;
+
+
+        connector.classList.toggle(
+            "connected",
+            connected
+        );
+
+
+        connector.classList.toggle(
+            "error",
+            !connected
+        );
+
+
+        connectorLabel.textContent =
+            connected
+                ? "Connected"
+                : "Offline";
+
+
+        settingsBridge.textContent =
+            connected
+                ? BRIDGE
+                : "Unavailable";
+
+
+        runtimeStatus.textContent =
+            connected
+                ? "Mythical connector ready"
+                : "Mythical global connector is not running";
+
+
+        updateSend();
+
+    }
+
+
+    async function refreshStatus() {
+
+        try {
+
+            const response =
+                await fetch(
+                    BRIDGE + "/status",
+                    {
+                        method:
+                            "GET",
+
+                        cache:
+                            "no-store"
+                    }
                 );
 
 
-                state.backendConnected = true;
+            if (!response.ok) {
 
-                backendStrip.textContent =
-                    `${model} connected`;
-
-            }
-
-            catch (error) {
-
-                appendError(
-                    error.message ||
-                    "The model could not respond."
+                throw new Error(
+                    "Status request failed"
                 );
 
+            }
 
-                state.backendConnected = false;
 
-                backendStrip.textContent =
-                    "Backend not connected";
+            const status =
+                await response.json();
+
+
+            setConnection(
+                status.connected === true
+            );
+
+
+            settingsVersion.textContent =
+                status.version
+                ||
+                "1.2";
+
+
+            settingsFreyku.textContent =
+                status.freykuModel
+                ||
+                "claude-fable-5-2";
+
+
+            settingsXire.textContent =
+                status.xireModel
+                ||
+                "claude-opus-5-5";
+
+
+            if (!status.claudeInstalled) {
+
+                settingsClaude.textContent =
+                    "Not installed";
 
             }
 
-            finally {
+            else if (
+                !status.claudeAuthenticated
+            ) {
 
-                state.sending = false;
+                settingsClaude.textContent =
+                    "Authentication required";
 
-                updateSendButton();
+            }
 
-                prompt.focus();
+            else {
+
+                settingsClaude.textContent =
+                    "Connected";
 
             }
 
         }
 
+        catch {
 
-        sendButton.addEventListener(
-            "click",
-            sendMessage
+            setConnection(
+                false
+            );
+
+
+            settingsClaude.textContent =
+                "Unavailable";
+
+        }
+
+    }
+
+
+    /* ============================================================
+       MESSAGES
+    ============================================================ */
+
+    function removeEmptyState() {
+
+        const empty =
+            document.getElementById(
+                "empty-state"
+            );
+
+
+        if (empty) {
+
+            empty.remove();
+
+        }
+
+    }
+
+
+    function appendMessage(
+        role,
+        text,
+        label
+    ) {
+
+        removeEmptyState();
+
+
+        const element =
+            document.createElement(
+                "article"
+            );
+
+
+        element.className =
+            "message " + role;
+
+
+        const header =
+            document.createElement(
+                "div"
+            );
+
+
+        header.className =
+            "message-header";
+
+
+        if (role === "assistant") {
+
+            const indicator =
+                document.createElement(
+                    "span"
+                );
+
+
+            indicator.className =
+                "model-indicator";
+
+
+            header.appendChild(
+                indicator
+            );
+
+        }
+
+
+        const name =
+            document.createElement(
+                "span"
+            );
+
+
+        name.textContent =
+            label;
+
+
+        header.appendChild(
+            name
         );
 
 
-        /* =====================================================
-           NEW CHAT
-        ====================================================== */
-
-        newChatButton.addEventListener(
-            "click",
-            () => {
-
-                const oldActive =
-                    chatList.querySelector(
-                        ".chat-entry.active"
-                    );
+        const body =
+            document.createElement(
+                "div"
+            );
 
 
-                if (oldActive) {
+        body.className =
+            "message-body";
 
-                    oldActive.classList.remove(
-                        "active"
-                    );
 
+        body.textContent =
+            text;
+
+
+        element.appendChild(
+            header
+        );
+
+
+        element.appendChild(
+            body
+        );
+
+
+        conversation.appendChild(
+            element
+        );
+
+
+        workspace.scrollTop =
+            workspace.scrollHeight;
+
+
+        return element;
+
+    }
+
+
+    function appendError(
+        message
+    ) {
+
+        const element =
+            appendMessage(
+                "assistant",
+                message,
+                "Error"
+            );
+
+
+        element
+            .querySelector(
+                ".message-body"
+            )
+            .classList.add(
+                "message-error"
+            );
+
+    }
+
+
+    function showThinking(
+        selectedModel
+    ) {
+
+        removeEmptyState();
+
+
+        const element =
+            document.createElement(
+                "div"
+            );
+
+
+        element.className =
+            "message";
+
+
+        element.innerHTML =
+            `
+            <div class="thinking">
+
+                <span
+                    class="thinking-indicator"
+                ></span>
+
+                ${
+                    selectedModel === "xire"
+                        ? "Xire"
+                        : "Freyku"
                 }
+                is working
+
+            </div>
+            `;
 
 
-                const entry =
-                    document.createElement(
-                        "button"
-                    );
-
-                entry.type = "button";
-
-                entry.className =
-                    "chat-entry active";
-
-                entry.innerHTML = `
-                    <span class="chat-title">
-                        Untitled
-                    </span>
-
-                    <span class="chat-time">
-                        Just now
-                    </span>
-                `;
-
-
-                chatList.prepend(
-                    entry
-                );
-
-
-                conversationTitle.textContent =
-                    "Untitled";
-
-
-                conversationInner.innerHTML = `
-                    <div
-                        id="welcome"
-                        class="welcome"
-                    >
-
-                        <div class="welcome-logo">
-                            M
-                        </div>
-
-                        <h2>
-                            What are we building?
-                        </h2>
-
-                        <p>
-                            Choose Freyku or Xire and
-                            start building with Mythical AI.
-                        </p>
-
-                    </div>
-                `;
-
-
-                prompt.focus();
-
-            }
+        conversation.appendChild(
+            element
         );
 
 
-        /* =====================================================
-           SETTINGS
-        ====================================================== */
+        workspace.scrollTop =
+            workspace.scrollHeight;
 
-        settingsButton.addEventListener(
-            "click",
-            () => {
 
-                settingsOverlay.classList.add(
-                    "open"
-                );
+        return element;
 
-            }
+    }
+
+
+    /* ============================================================
+       SEND MESSAGE
+    ============================================================ */
+
+    async function sendMessage() {
+
+        const text =
+            prompt.value.trim();
+
+
+        if (
+            !text
+            ||
+            state.sending
+            ||
+            !state.connected
+        ) {
+
+            return;
+
+        }
+
+
+        const selectedModel =
+            model.value;
+
+
+        const selectedEffort =
+            effort.value;
+
+
+        if (
+            state.messageCount === 0
+        ) {
+
+            threadTitle.textContent =
+                text.length > 52
+                    ? text.slice(
+                        0,
+                        52
+                    ) + "…"
+                    : text;
+
+        }
+
+
+        appendMessage(
+            "user",
+            text,
+            "You"
         );
 
 
-        settingsClose.addEventListener(
-            "click",
-            () => {
-
-                settingsOverlay.classList.remove(
-                    "open"
-                );
-
-            }
-        );
+        prompt.value =
+            "";
 
 
-        settingsOverlay.addEventListener(
-            "click",
-            event => {
-
-                if (
-                    event.target ===
-                    settingsOverlay
-                ) {
-
-                    settingsOverlay.classList.remove(
-                        "open"
-                    );
-
-                }
-
-            }
-        );
+        resizePrompt();
 
 
-        darkToggle.addEventListener(
-            "click",
-            () => {
-
-                darkToggle.classList.toggle(
-                    "active"
-                );
-
-                document.body.classList.toggle(
-                    "dark"
-                );
-
-            }
-        );
+        state.sending =
+            true;
 
 
-        multiChatToggle.addEventListener(
-            "click",
-            () => {
-
-                state.multiChat =
-                    !state.multiChat;
+        state.messageCount++;
 
 
-                multiChatToggle.classList.toggle(
-                    "active",
-                    state.multiChat
-                );
-
-            }
-        );
+        updateSend();
 
 
-        /* =====================================================
-           MCP
-        ====================================================== */
-
-        mcpButton.addEventListener(
-            "click",
-            async () => {
-
-                mcpLabel.textContent =
-                    "Connecting...";
+        const thinking =
+            showThinking(
+                selectedModel
+            );
 
 
-                try {
-
-                    const result =
-                        await window.MythicalBridge
-                            .connectMCP();
-
-
-                    state.mcpConnected =
-                        Boolean(
-                            result?.connected
-                        );
+        runtimeStatus.textContent =
+            selectedModel === "xire"
+                ? "Xire · claude-opus-5-5"
+                : "Freyku · claude-fable-5-2";
 
 
-                    if (
-                        state.mcpConnected
-                    ) {
+        try {
 
-                        mcpButton.classList.add(
-                            "connected"
-                        );
+            const response =
+                await fetch(
+                    BRIDGE + "/message",
+                    {
 
-                        mcpLabel.textContent =
-                            "Roblox Studio";
+                        method:
+                            "POST",
+
+                        headers: {
+
+                            "Content-Type":
+                                "application/json"
+
+                        },
+
+                        body:
+                            JSON.stringify({
+
+                                model:
+                                    selectedModel,
+
+                                effort:
+                                    selectedEffort,
+
+                                message:
+                                    text
+
+                            })
 
                     }
-
-                    else {
-
-                        throw new Error(
-                            "Roblox Studio did not confirm the connection."
-                        );
-
-                    }
-
-                }
-
-                catch (error) {
-
-                    state.mcpConnected =
-                        false;
-
-
-                    mcpButton.classList.remove(
-                        "connected"
-                    );
-
-
-                    mcpLabel.textContent =
-                        "Roblox Studio offline";
-
-                }
-
-            }
-        );
-
-
-        /* =====================================================
-           TOP ACTIONS
-        ====================================================== */
-
-        explorerButton.addEventListener(
-            "click",
-            async () => {
-
-                try {
-
-                    await window.MythicalBridge
-                        .openExplorer();
-
-                }
-
-                catch (error) {
-
-                    appendError(
-                        error.message
-                    );
-
-                }
-
-            }
-        );
-
-
-        playtestButton.addEventListener(
-            "click",
-            async () => {
-
-                try {
-
-                    await window.MythicalBridge
-                        .playtest();
-
-                }
-
-                catch (error) {
-
-                    appendError(
-                        error.message
-                    );
-
-                }
-
-            }
-        );
-
-
-        /* =====================================================
-           ATTACHMENT
-        ====================================================== */
-
-        attachButton.addEventListener(
-            "click",
-            () => {
-
-                appendError(
-                    "Attachments will be enabled through the Mythical global connector."
                 );
 
-            }
-        );
 
+            let result;
 
-        /* =====================================================
-           STATUS SYNC
-        ====================================================== */
-
-        async function refreshStatus() {
 
             try {
 
-                const status =
-                    await window.MythicalBridge
-                        .getStatus();
-
-
-                state.backendConnected =
-                    Boolean(
-                        status?.connected
-                    );
-
-
-                state.mcpConnected =
-                    Boolean(
-                        status?.mcpConnected
-                    );
-
-
-                if (
-                    state.backendConnected
-                ) {
-
-                    backendStrip.textContent =
-                        "Mythical backend connected";
-
-                }
-
-
-                if (
-                    state.mcpConnected
-                ) {
-
-                    mcpButton.classList.add(
-                        "connected"
-                    );
-
-                    mcpLabel.textContent =
-                        "Roblox Studio";
-
-                }
+                result =
+                    await response.json();
 
             }
 
             catch {
 
-                /* Do nothing.
-                   Offline UI remains accurate. */
+                throw new Error(
+                    "Mythical returned an invalid response."
+                );
+
+            }
+
+
+            if (!response.ok) {
+
+                throw new Error(
+                    result.error
+                    ||
+                    "The model could not complete the request."
+                );
+
+            }
+
+
+            thinking.remove();
+
+
+            appendMessage(
+                "assistant",
+                result.content || "",
+                selectedModel === "xire"
+                    ? "Xire"
+                    : "Freyku"
+            );
+
+
+            runtimeStatus.textContent =
+                "Ready";
+
+        }
+
+        catch (error) {
+
+            thinking.remove();
+
+
+            appendError(
+                error.message
+                ||
+                "Mythical could not complete the request."
+            );
+
+
+            runtimeStatus.textContent =
+                "Request failed";
+
+
+            refreshStatus();
+
+        }
+
+        finally {
+
+            state.sending =
+                false;
+
+
+            updateSend();
+
+
+            prompt.focus();
+
+        }
+
+    }
+
+
+    send.addEventListener(
+        "click",
+        sendMessage
+    );
+
+
+    /* ============================================================
+       MODEL DEFAULTS
+    ============================================================ */
+
+    model.addEventListener(
+        "change",
+        () => {
+
+            effort.value =
+                model.value === "xire"
+                    ? "medium"
+                    : "high";
+
+        }
+    );
+
+
+    /* ============================================================
+       QUICK ACTIONS
+    ============================================================ */
+
+    document
+        .querySelectorAll(
+            ".quick-action"
+        )
+        .forEach(
+            button => {
+
+                button.addEventListener(
+                    "click",
+                    () => {
+
+                        prompt.value =
+                            button.dataset.prompt
+                            ||
+                            "";
+
+
+                        resizePrompt();
+
+
+                        updateSend();
+
+
+                        prompt.focus();
+
+                    }
+                );
+
+            }
+        );
+
+
+    /* ============================================================
+       NEW THREAD
+    ============================================================ */
+
+    newThread.addEventListener(
+        "click",
+        () => {
+
+            conversation.innerHTML =
+                `
+                <div
+                    id="empty-state"
+                    class="empty"
+                >
+
+                    <h1 class="empty-title">
+                        What should Mythical build?
+                    </h1>
+
+                    <div class="empty-description">
+                        Start a development task, inspect a problem,
+                        design a system, or work directly with your
+                        Roblox project.
+                    </div>
+
+                    <div class="quick-actions">
+
+                        <button
+                            class="quick-action"
+                            data-prompt="Help me debug this system."
+                            type="button"
+                        >
+                            Debug
+                        </button>
+
+                    </div>
+
+                </div>
+                `;
+
+
+            state.messageCount =
+                0;
+
+
+            threadTitle.textContent =
+                "New task";
+
+
+            prompt.value =
+                "";
+
+
+            resizePrompt();
+
+
+            updateSend();
+
+
+            prompt.focus();
+
+        }
+    );
+
+
+    /* ============================================================
+       SETTINGS
+    ============================================================ */
+
+    settingsButton.addEventListener(
+        "click",
+        () => {
+
+            settingsBackdrop.classList.add(
+                "visible"
+            );
+
+
+            refreshStatus();
+
+        }
+    );
+
+
+    settingsDone.addEventListener(
+        "click",
+        () => {
+
+            settingsBackdrop.classList.remove(
+                "visible"
+            );
+
+        }
+    );
+
+
+    settingsBackdrop.addEventListener(
+        "click",
+        event => {
+
+            if (
+                event.target ===
+                settingsBackdrop
+            ) {
+
+                settingsBackdrop.classList.remove(
+                    "visible"
+                );
 
             }
 
         }
+    );
 
 
-        /* =====================================================
-           START
-        ====================================================== */
+    /* ============================================================
+       START
+    ============================================================ */
 
-        prompt.focus();
+    resizePrompt();
 
-        updateSendButton();
+    updateSend();
 
-        refreshStatus();
+    refreshStatus();
 
-    })();
+
+    setInterval(
+        refreshStatus,
+        10000
+    );
+
+
+    prompt.focus();
+
+})();
 
 </script>
 

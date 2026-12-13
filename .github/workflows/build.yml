@@ -11,7 +11,9 @@ permissions:
   contents: read
 
 jobs:
+
   build-windows:
+
     name: Build Mythical AI 1.2
     runs-on: windows-latest
 
@@ -47,22 +49,32 @@ jobs:
 
 
       # ============================================================
-      # BUILD MYTHICAL BRIDGE
+      # COMPILE MYTHICAL GLOBAL CONNECTOR
+      #
+      # ws2_32.lib:
+      #   Winsock / localhost server
       # ============================================================
 
-      - name: Compile Mythical Bridge
+      - name: Compile Mythical Global Connector
         shell: cmd
         run: >
           cl /std:c++17 /EHsc /O2
           mythicalbrg.cpp
+          ws2_32.lib
           /Fe:build\MythicalAI\mythicalbrg.exe
 
 
       # ============================================================
-      # BUILD MYTHICAL AI
+      # COMPILE MYTHICAL AI LAUNCHER
       #
-      # USER32 = MessageBoxA
-      # SHELL32 = ShellExecute / ShellExecuteEx
+      # user32.lib:
+      #   MessageBoxA
+      #
+      # shell32.lib:
+      #   ShellExecute
+      #
+      # ws2_32.lib:
+      #   check 127.0.0.1:17841
       # ============================================================
 
       - name: Compile Mythical AI
@@ -72,6 +84,7 @@ jobs:
           MythicalAI.cpp
           user32.lib
           shell32.lib
+          ws2_32.lib
           /Fe:build\MythicalAI\MythicalAI.exe
           /link
           /SUBSYSTEM:WINDOWS
@@ -112,7 +125,7 @@ jobs:
 
 
       # ============================================================
-      # COPY MCP SYSTEM
+      # COPY MCP
       # ============================================================
 
       - name: Copy Mythical MCP
@@ -134,7 +147,7 @@ jobs:
 
 
       # ============================================================
-      # COPY README + LICENCE
+      # COPY DOCUMENTATION
       # ============================================================
 
       - name: Copy documentation
@@ -154,10 +167,10 @@ jobs:
 
 
       # ============================================================
-      # VERIFY APPLICATION
+      # VERIFY RUNTIME BUILD
       # ============================================================
 
-      - name: Verify Mythical AI application
+      - name: Verify Mythical AI runtime
         shell: pwsh
         run: |
           $RequiredFiles = @(
@@ -173,17 +186,21 @@ jobs:
           }
 
           Write-Host ""
-          Write-Host "Mythical AI application compiled successfully."
+          Write-Host "=========================================="
+          Write-Host "      MYTHICAL RUNTIME COMPILED"
+          Write-Host "=========================================="
           Write-Host ""
 
-          Get-ChildItem "build/MythicalAI" -Recurse
+          Get-ChildItem `
+              "build/MythicalAI" `
+              -Recurse
 
 
       # ============================================================
-      # VERIFY WIX CONFIGURATION
+      # VERIFY WIX FILES
       # ============================================================
 
-      - name: Verify WiX files
+      - name: Verify WiX installer files
         shell: pwsh
         run: |
           if (-not (Test-Path "installer/MythicalAI.wixproj")) {
@@ -198,21 +215,28 @@ jobs:
 
 
       # ============================================================
-      # CLEAN OLD MSI OUTPUT
+      # CLEAN RELEASE OUTPUT
       # ============================================================
 
-      - name: Clean MSI release directory
+      - name: Clean release directory
         shell: pwsh
         run: |
           if (Test-Path "release") {
-              Remove-Item "release/*" -Recurse -Force -ErrorAction SilentlyContinue
+              Remove-Item `
+                  "release/*" `
+                  -Recurse `
+                  -Force `
+                  -ErrorAction SilentlyContinue
           }
 
-          New-Item -ItemType Directory -Force -Path "release"
+          New-Item `
+              -ItemType Directory `
+              -Force `
+              -Path "release"
 
 
       # ============================================================
-      # BUILD THE MSI
+      # BUILD MSI
       # ============================================================
 
       - name: Build Mythical AI MSI
@@ -231,15 +255,17 @@ jobs:
           }
 
           Write-Host ""
-          Write-Host "WiX build completed successfully."
+          Write-Host "WiX build completed."
           Write-Host ""
 
-          Write-Host "Release directory contents:"
-          Get-ChildItem "release" -Recurse -ErrorAction SilentlyContinue
+          Get-ChildItem `
+              "release" `
+              -Recurse `
+              -ErrorAction SilentlyContinue
 
 
       # ============================================================
-      # LOCATE THE MSI
+      # LOCATE MSI
       # ============================================================
 
       - name: Locate Mythical AI MSI
@@ -257,8 +283,10 @@ jobs:
               Write-Host "Expected MSI was not found."
               Write-Host ""
 
-              Write-Host "RELEASE DIRECTORY:"
-              Get-ChildItem "release" `
+              Write-Host "Release directory:"
+
+              Get-ChildItem `
+                  "release" `
                   -Recurse `
                   -ErrorAction SilentlyContinue |
                   ForEach-Object {
@@ -266,8 +294,10 @@ jobs:
                   }
 
               Write-Host ""
-              Write-Host "ALL MSI/WIXPDB FILES:"
-              Get-ChildItem "." `
+              Write-Host "Available MSI / WixPDB files:"
+
+              Get-ChildItem `
+                  "." `
                   -Recurse `
                   -ErrorAction SilentlyContinue |
                   Where-Object {
@@ -283,33 +313,35 @@ jobs:
 
           Write-Host ""
           Write-Host "=========================================="
-          Write-Host "      MYTHICAL AI MSI FOUND!"
+          Write-Host "       MYTHICAL AI MSI FOUND"
           Write-Host "=========================================="
           Write-Host ""
           Write-Host $ExpectedMsi
 
 
       # ============================================================
-      # VERIFY MSI
+      # VERIFY FINAL INSTALLER
       # ============================================================
 
       - name: Verify Mythical AI installer
         shell: pwsh
         run: |
-          $Installer = Get-Item "release/MythicalAI-1.2.msi"
+          $Installer = Get-Item `
+              "release/MythicalAI-1.2.msi"
 
           Write-Host ""
           Write-Host "=========================================="
           Write-Host "        MYTHICAL AI 1.2 READY"
           Write-Host "=========================================="
           Write-Host ""
+
           Write-Host "Installer:"
           Write-Host $Installer.FullName
+
           Write-Host ""
           Write-Host "Size:"
           Write-Host $Installer.Length
           Write-Host "bytes"
-          Write-Host ""
 
 
       # ============================================================
