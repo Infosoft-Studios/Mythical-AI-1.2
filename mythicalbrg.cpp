@@ -298,6 +298,83 @@ bool requiresLiveStudioTools(
     return false;
 }
 
+bool isStudioConnectionStatusRequest(
+    const std::string& message
+)
+{
+    const std::string normalized =
+        lower(message);
+
+    if (normalized.find("studio") == std::string::npos)
+    {
+        return false;
+    }
+
+    const char* connectionWords[] = {
+        "connect",
+        "connected",
+        "connection",
+        "status",
+        "available",
+        "online"
+    };
+
+    bool asksForConnectionStatus = false;
+    for (const char* word : connectionWords)
+    {
+        if (normalized.find(word) != std::string::npos)
+        {
+            asksForConnectionStatus = true;
+            break;
+        }
+    }
+
+    if (!asksForConnectionStatus)
+    {
+        return false;
+    }
+
+    const char* studioActions[] = {
+        "script",
+        "edit",
+        "change",
+        "modify",
+        "update",
+        "create",
+        "delete",
+        "remove",
+        "run",
+        "execute",
+        "test",
+        "play",
+        "start",
+        "stop",
+        "fix",
+        "make",
+        "add",
+        "move",
+        "set",
+        "open",
+        "build",
+        "insert",
+        "rename",
+        "search",
+        "find",
+        "read",
+        "write"
+    };
+
+    for (const char* action : studioActions)
+    {
+        if (normalized.find(action) != std::string::npos)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 
 // ============================================================================
 // DETECT A PROVIDER-LEVEL CLAUDE FAILURE
@@ -2295,6 +2372,73 @@ private:
 
     OllamaConnector ollama;
 
+    RoutingResult studioConnectionStatus(
+        const std::string& message
+    ) const
+    {
+        RoutingResult result;
+        result.requestedModel = "roblox-studio";
+        result.backend = "Roblox Studio MCP";
+
+        const fs::path executable =
+            executableDirectory() / "roblox_mcp.exe";
+
+        std::error_code fileError;
+        if (!fs::is_regular_file(executable, fileError))
+        {
+            result.error =
+                "Roblox Studio status is unavailable because roblox_mcp.exe "
+                "could not be found beside Mythical AI.";
+            return result;
+        }
+
+        const ProcessResult process =
+            runCommand(
+                quoteArgument(executable.string()) + " --studio-status"
+            );
+
+        if (!process.success())
+        {
+            result.error =
+                jsonString(process.output, "error");
+            if (result.error.empty())
+            {
+                result.error =
+                    "Could not query the Roblox Studio MCP server.";
+            }
+            return result;
+        }
+
+        if (!jsonBoolean(process.output, "success"))
+        {
+            result.error =
+                jsonString(process.output, "error");
+            if (result.error.empty())
+            {
+                result.error =
+                    "Roblox Studio returned an invalid status response.";
+            }
+            return result;
+        }
+
+        const bool connected =
+            jsonBoolean(process.output, "connected");
+
+        const std::string normalized =
+            lower(message);
+        const bool requestsAffirmation =
+            normalized.find("affirm") != std::string::npos;
+
+        result.success = true;
+        result.content = connected
+            ? (requestsAffirmation
+                ? "affirm"
+                : "Yes, Roblox Studio is connected.")
+            : "No, Roblox Studio is not connected.";
+
+        return result;
+    }
+
 
     std::string buildPrompt(
         const std::string& model,
@@ -2396,6 +2540,11 @@ public:
 
 
             return result;
+        }
+
+        if (isStudioConnectionStatusRequest(message))
+        {
+            return studioConnectionStatus(message);
         }
 
 

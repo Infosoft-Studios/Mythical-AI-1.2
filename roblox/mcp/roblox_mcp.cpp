@@ -58,6 +58,7 @@ struct JsonValue {
     const Object* object() const { return std::get_if<Object>(&value); }
     const Array* array() const { return std::get_if<Array>(&value); }
     const std::string* string() const { return std::get_if<std::string>(&value); }
+    const bool* boolean() const { return std::get_if<bool>(&value); }
     const JsonValue* get(const std::string& key) const
     {
         const auto* fields = object();
@@ -1052,6 +1053,56 @@ JsonValue handleRequest(const JsonValue& request)
     return rpcError(responseId, -32601, "Method not found.");
 }
 
+bool hasStudioInstances(const JsonValue& value)
+{
+    if (const auto* studios = value.array()) {
+        return !studios->empty();
+    }
+
+    if (!value.object()) return false;
+
+    for (const char* key : {"studios", "instances", "data", "structuredContent"}) {
+        const JsonValue* nested = value.get(key);
+        if (nested && hasStudioInstances(*nested)) return true;
+    }
+
+    for (const char* key : {"studio_id", "studioId"}) {
+        const JsonValue* id = value.get(key);
+        if (id && id->string() && !id->string()->empty()) return true;
+    }
+
+    if (value.get("id") && value.get("name")) return true;
+
+    const JsonValue* content = value.get("content");
+    const auto* blocks = content ? content->array() : nullptr;
+    if (!blocks) return false;
+
+    for (const JsonValue& block : *blocks) {
+        const std::string text = getString(block.get("text"));
+        JsonValue parsed;
+        if (!text.empty() && JsonParser(text).parse(parsed) &&
+            hasStudioInstances(parsed)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::string studioToolError(const JsonValue& result)
+{
+    const JsonValue* content = result.get("content");
+    const auto* blocks = content ? content->array() : nullptr;
+    if (blocks) {
+        for (const JsonValue& block : *blocks) {
+            const std::string text = getString(block.get("text"));
+            if (!text.empty()) return text;
+        }
+    }
+
+    return "Roblox Studio returned an error while checking its connection.";
+}
+
 } // namespace
 
 int runMcpServer(std::istream& input, std::ostream& output)
@@ -1091,9 +1142,44 @@ int runMcpServer(std::istream& input, std::ostream& output)
     return input.bad() ? 1 : 0;
 }
 
+int runStudioStatus(std::ostream& output)
+{
+    JsonValue result;
+
+    if (!gRobloxStudioMcp.callTool(
+            "list_roblox_studios",
+            JsonValue::Object{},
+            result)) {
+        output << serialize(makeObject({
+            {"success", false},
+            {"error", gRobloxStudioMcp.lastError()}
+        })) << '\n';
+        return 1;
+    }
+
+    const JsonValue* isError = result.get("isError");
+    if (isError && isError->boolean() && *isError->boolean()) {
+        output << serialize(makeObject({
+            {"success", false},
+            {"error", studioToolError(result)}
+        })) << '\n';
+        return 1;
+    }
+
+    output << serialize(makeObject({
+        {"success", true},
+        {"connected", hasStudioInstances(result)}
+    })) << '\n';
+    return 0;
+}
+
 } // namespace mythical::roblox
 
-int main()
+int main(int argc, char* argv[])
 {
+    if (argc == 2 && std::string(argv[1]) == "--studio-status") {
+        return mythical::roblox::runStudioStatus(std::cout);
+    }
+
     return mythical::roblox::runMcpServer(std::cin, std::cout);
 }

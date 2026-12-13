@@ -81,16 +81,19 @@ When the server starts, it launches the official Roblox Studio MCP server from
 The native Studio tools support inspecting and editing scripts, changing the
 place, running Luau, and testing. Open Roblox Studio, enable **Assistant >
 Manage MCP Servers > Enable Studio as MCP server**, and keep Studio open. The
-in-app cloud chat routes explicit live-Studio requests through the bundled
-Roblox MCP server using a restricted OpenCode agent. Ordinary chat does not
-receive Studio tools. This requires OpenCode to be installed and Roblox Studio
-MCP enabled. The local Ollama chat remains tool-free and does not send its
-prompts to the cloud. Only trust MCP clients you intend to give access to your
-Studio projects. Connection requests check the live Studio list, and edit/run
-requests use a selected Studio instance and report only verified tool results.
+in-app bridge checks Studio connection-status questions directly through the
+bundled Roblox MCP client, independent of the selected model or cloud provider
+quota. Explicit edit/run requests route through a restricted OpenCode agent
+and still require OpenCode to be installed and Roblox Studio MCP enabled.
+Ordinary chat does not receive Studio tools. Local Ollama prompts remain local;
+Ollama does not get general Studio editing tools, while connection checks are
+handled locally by the bridge. Only trust MCP clients you intend to give
+access to your Studio projects. Edit/run requests use a selected Studio
+instance and report only verified tool results.
 `ask_mythical` forwards prompts to Mythical's local bridge at
 `http://127.0.0.1:17841`; explicit Studio requests are routed to the scoped
-Studio tools, while other requests use the selected text model.
+Studio tools, connection-status checks query the live Studio list directly,
+and other requests use the selected text model.
 
 ## Connect Claude to Mythical
 
