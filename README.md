@@ -55,14 +55,22 @@ MCP-compatible host to launch
 `roblox\mcp\mcp.bat --stdio` (via `cmd.exe /c`) while Mythical AI is running.
 Without `--stdio`, the batch file retains its existing Roblox Studio watchdog
 behavior.
-It provides:
+When the server starts, it launches the official Roblox Studio MCP server from
+`%LOCALAPPDATA%\Roblox\mcp.bat` and makes its tools available alongside:
 
 - `ask_mythical` for Roblox Studio, Luau, and general development questions
   (select `roblox`, `xire`, or `freyku`).
 - `mythical_status` to inspect the local bridge and model availability.
+- `roblox_studio_status` to verify which Studio instances are connected.
 
-The MCP server forwards prompts to Mythical's local bridge at
-`http://127.0.0.1:17841`; it does not execute code or change a Roblox project.
+The native Studio tools support inspecting and editing scripts, changing the
+place, running Luau, and testing. Open Roblox Studio, enable **Assistant >
+Manage MCP Servers > Enable Studio as MCP server**, and keep Studio open. The
+model client can then use these tools to carry out explicitly requested tasks.
+Only trust MCP clients you intend to give access to your Studio projects.
+`ask_mythical` forwards prompts to Mythical's local bridge at
+`http://127.0.0.1:17841`; that text-generation route cannot itself operate
+Studio, so use the exposed Studio tools for changes.
 
 ## Connect Claude to Mythical
 

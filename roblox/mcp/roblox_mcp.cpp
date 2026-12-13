@@ -1,9 +1,12 @@
 #include "roblox_mcp.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <iostream>
+#include <initializer_list>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -12,8 +15,10 @@
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <windows.h>
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -26,7 +31,7 @@ namespace mythical::roblox {
 namespace {
 
 constexpr std::size_t kMaxLineSize = 1024 * 1024;
-constexpr std::size_t kMaxResponseSize = 2 * 1024 * 1024;
+constexpr std::size_t kMaxResponseSize = 32 * 1024 * 1024;
 constexpr char kBridgeHost[] = "127.0.0.1";
 constexpr unsigned short kBridgePort = 17841;
 
@@ -354,6 +359,343 @@ std::string getString(const JsonValue* value, const std::string& fallback = {})
     return text ? *text : fallback;
 }
 
+class RobloxStudioMcp {
+public:
+    ~RobloxStudioMcp() { stop(); }
+
+    bool available()
+    {
+        std::string error;
+        return start(error);
+    }
+
+    const std::vector<JsonValue>& tools()
+    {
+        std::string error;
+        if (!start(error)) {
+            lastError_ = std::move(error);
+            return tools_;
+        }
+        return tools_;
+    }
+
+    bool hasTool(const std::string& name)
+    {
+        tools();
+        return toolNames_.find(name) != toolNames_.end();
+    }
+
+    const std::string& lastError() const { return lastError_; }
+
+    bool callTool(const std::string& name, const JsonValue& arguments, JsonValue& result)
+    {
+        std::string error;
+        if (!start(error)) {
+            lastError_ = std::move(error);
+            return false;
+        }
+        if (toolNames_.find(name) == toolNames_.end()) {
+            lastError_ = "Roblox Studio does not provide the requested tool: " + name;
+            return false;
+        }
+
+        JsonValue response;
+        const JsonValue request = makeObject({
+            {"jsonrpc", "2.0"},
+            {"id", JsonNumber{"3"}},
+            {"method", "tools/call"},
+            {"params", makeObject({
+                {"name", name},
+                {"arguments", arguments}
+            })}
+        });
+        if (!exchange(request, response, error)) {
+            lastError_ = std::move(error);
+            return false;
+        }
+        if (const JsonValue* rpcErrorValue = response.get("error")) {
+            lastError_ = getString(rpcErrorValue->get("message"), "Roblox Studio MCP returned an error.");
+            return false;
+        }
+        const JsonValue* responseResult = response.get("result");
+        if (!responseResult) {
+            lastError_ = "Roblox Studio MCP returned no tool result.";
+            return false;
+        }
+        result = *responseResult;
+        lastError_.clear();
+        return true;
+    }
+
+private:
+    std::vector<JsonValue> tools_;
+    std::set<std::string> toolNames_;
+    std::string lastError_;
+    bool initialized_ = false;
+
+#ifdef _WIN32
+    HANDLE process_ = nullptr;
+    HANDLE input_ = nullptr;
+    HANDLE output_ = nullptr;
+    std::string pendingOutput_;
+
+    bool start(std::string& error)
+    {
+        if (initialized_) return true;
+        lastError_.clear();
+        if (process_) stop();
+
+        char localAppData[MAX_PATH]{};
+        const DWORD length = GetEnvironmentVariableA(
+            "LOCALAPPDATA",
+            localAppData,
+            static_cast<DWORD>(sizeof(localAppData))
+        );
+        if (length == 0 || length >= sizeof(localAppData)) {
+            error = "LOCALAPPDATA is unavailable; cannot locate Roblox Studio's MCP server.";
+            return false;
+        }
+
+        const std::string launcher =
+            std::string(localAppData, length) + "\\Roblox\\mcp.bat";
+        const DWORD attributes = GetFileAttributesA(launcher.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES ||
+            (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            error = "Roblox Studio MCP launcher was not found at " + launcher;
+            return false;
+        }
+
+        SECURITY_ATTRIBUTES security{};
+        security.nLength = sizeof(security);
+        security.bInheritHandle = TRUE;
+        HANDLE childInput = nullptr;
+        HANDLE childOutput = nullptr;
+        if (!CreatePipe(&childInput, &input_, &security, 0) ||
+            !CreatePipe(&output_, &childOutput, &security, 0)) {
+            if (childInput) CloseHandle(childInput);
+            if (input_) CloseHandle(input_);
+            if (output_) CloseHandle(output_);
+            input_ = output_ = nullptr;
+            error = "Could not create pipes for Roblox Studio MCP.";
+            return false;
+        }
+        SetHandleInformation(input_, HANDLE_FLAG_INHERIT, 0);
+        SetHandleInformation(output_, HANDLE_FLAG_INHERIT, 0);
+
+        STARTUPINFOA startup{};
+        startup.cb = sizeof(startup);
+        startup.dwFlags = STARTF_USESTDHANDLES;
+        startup.hStdInput = childInput;
+        startup.hStdOutput = childOutput;
+        startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+        PROCESS_INFORMATION processInfo{};
+
+        std::string commandLine =
+            "cmd.exe /d /s /c \"\"" + launcher + "\"\"";
+        std::vector<char> mutableCommand(commandLine.begin(), commandLine.end());
+        mutableCommand.push_back('\0');
+        const BOOL created = CreateProcessA(
+            nullptr,
+            mutableCommand.data(),
+            nullptr,
+            nullptr,
+            TRUE,
+            CREATE_NO_WINDOW,
+            nullptr,
+            nullptr,
+            &startup,
+            &processInfo
+        );
+        CloseHandle(childInput);
+        CloseHandle(childOutput);
+        if (!created) {
+            CloseHandle(input_);
+            CloseHandle(output_);
+            input_ = output_ = nullptr;
+            error = "Could not start Roblox Studio's MCP launcher.";
+            return false;
+        }
+
+        CloseHandle(processInfo.hThread);
+        process_ = processInfo.hProcess;
+
+        JsonValue initializeResponse;
+        const JsonValue initializeRequest = makeObject({
+            {"jsonrpc", "2.0"},
+            {"id", JsonNumber{"1"}},
+            {"method", "initialize"},
+            {"params", makeObject({
+                {"protocolVersion", "2024-11-05"},
+                {"capabilities", makeObject({})},
+                {"clientInfo", makeObject({{"name", "Mythical Roblox MCP"}, {"version", "1.0.0"}})}
+            })}
+        });
+        if (!exchange(initializeRequest, initializeResponse, error) ||
+            initializeResponse.get("error") != nullptr) {
+            if (error.empty()) error = "Roblox Studio MCP failed to initialize.";
+            stop();
+            return false;
+        }
+
+        if (!writeLine(R"({"jsonrpc":"2.0","method":"notifications/initialized"})")) {
+            error = "Could not initialize the Roblox Studio MCP session.";
+            stop();
+            return false;
+        }
+
+        JsonValue listResponse;
+        const JsonValue listRequest = makeObject({
+            {"jsonrpc", "2.0"},
+            {"id", JsonNumber{"2"}},
+            {"method", "tools/list"}
+        });
+        if (!exchange(listRequest, listResponse, error) ||
+            listResponse.get("error") != nullptr) {
+            if (error.empty()) error = "Could not list Roblox Studio MCP tools.";
+            stop();
+            return false;
+        }
+        const JsonValue* listResult = listResponse.get("result");
+        const JsonValue* listedTools = listResult ? listResult->get("tools") : nullptr;
+        const auto* toolArray = listedTools ? listedTools->array() : nullptr;
+        if (!toolArray) {
+            error = "Roblox Studio MCP returned an invalid tool list.";
+            stop();
+            return false;
+        }
+
+        tools_ = *toolArray;
+        toolNames_.clear();
+        for (const JsonValue& tool : tools_) {
+            const std::string name = getString(tool.get("name"));
+            if (!name.empty()) toolNames_.insert(name);
+        }
+        initialized_ = true;
+        lastError_.clear();
+        return true;
+    }
+
+    bool writeLine(const std::string& line)
+    {
+        if (!input_) return false;
+        const std::string data = line + '\n';
+        std::size_t written = 0;
+        while (written < data.size()) {
+            DWORD count = 0;
+            const DWORD remaining = static_cast<DWORD>(
+                std::min<std::size_t>(data.size() - written, 64 * 1024)
+            );
+            if (!WriteFile(input_, data.data() + written, remaining, &count, nullptr) ||
+                count == 0) return false;
+            written += count;
+        }
+        return true;
+    }
+
+    bool readLine(std::string& line, std::string& error)
+    {
+        constexpr DWORD timeoutMs = 5 * 60 * 1000;
+        const ULONGLONG startTime = GetTickCount64();
+        for (;;) {
+            const std::size_t newline = pendingOutput_.find('\n');
+            if (newline != std::string::npos) {
+                line = pendingOutput_.substr(0, newline);
+                pendingOutput_.erase(0, newline + 1);
+                if (!line.empty() && line.back() == '\r') line.pop_back();
+                return true;
+            }
+
+            DWORD available = 0;
+            if (!PeekNamedPipe(output_, nullptr, 0, nullptr, &available, nullptr)) {
+                error = "Roblox Studio MCP closed its output pipe.";
+                return false;
+            }
+            if (available > 0) {
+                char buffer[8192];
+                DWORD count = 0;
+                const DWORD toRead = std::min<DWORD>(available, sizeof(buffer));
+                if (!ReadFile(output_, buffer, toRead, &count, nullptr) || count == 0) {
+                    error = "Could not read from Roblox Studio MCP.";
+                    return false;
+                }
+                pendingOutput_.append(buffer, count);
+                if (pendingOutput_.size() > kMaxResponseSize) {
+                    error = "Roblox Studio MCP response exceeded the size limit.";
+                    return false;
+                }
+                continue;
+            }
+
+            DWORD exitCode = 0;
+            if (!GetExitCodeProcess(process_, &exitCode) || exitCode != STILL_ACTIVE) {
+                error = "Roblox Studio MCP exited before returning a response.";
+                return false;
+            }
+            if (GetTickCount64() - startTime >= timeoutMs) {
+                error = "Timed out waiting for Roblox Studio MCP.";
+                return false;
+            }
+            Sleep(10);
+        }
+    }
+
+    bool exchange(const JsonValue& request, JsonValue& response, std::string& error)
+    {
+        if (!writeLine(serialize(request))) {
+            error = "Could not send a request to Roblox Studio MCP.";
+            return false;
+        }
+        std::string responseLine;
+        if (!readLine(responseLine, error)) return false;
+        if (!JsonParser(responseLine).parse(response) || !response.object()) {
+            error = "Roblox Studio MCP returned malformed JSON.";
+            return false;
+        }
+        return true;
+    }
+
+    void stop()
+    {
+        initialized_ = false;
+        if (input_) {
+            CloseHandle(input_);
+            input_ = nullptr;
+        }
+        if (output_) {
+            CloseHandle(output_);
+            output_ = nullptr;
+        }
+        if (process_) {
+            if (WaitForSingleObject(process_, 1000) == WAIT_TIMEOUT) {
+                TerminateProcess(process_, 1);
+                WaitForSingleObject(process_, 1000);
+            }
+            CloseHandle(process_);
+            process_ = nullptr;
+        }
+        pendingOutput_.clear();
+        tools_.clear();
+        toolNames_.clear();
+    }
+#else
+    bool start(std::string& error)
+    {
+        error = "Roblox Studio's bundled MCP launcher is currently supported on Windows only.";
+        return false;
+    }
+
+    bool exchange(const JsonValue&, JsonValue&, std::string& error)
+    {
+        error = "Roblox Studio's bundled MCP launcher is currently supported on Windows only.";
+        return false;
+    }
+
+    void stop() { initialized_ = false; }
+#endif
+};
+
+RobloxStudioMcp gRobloxStudioMcp;
+
 struct HttpResult {
     bool success = false;
     int statusCode = 0;
@@ -573,6 +915,25 @@ JsonValue toolsList()
             {"properties", makeObject({})}
         })}
     }));
+
+    tools.emplace_back(makeObject({
+        {"name", "roblox_studio_status"},
+        {"description", "Check which Roblox Studio instances are connected. Use this before claiming the AI is connected to Studio."},
+        {"inputSchema", makeObject({
+            {"type", "object"},
+            {"properties", makeObject({})}
+        })}
+    }));
+
+    for (const JsonValue& tool : gRobloxStudioMcp.tools()) {
+        const std::string name = getString(tool.get("name"));
+        if (name != "ask_mythical" &&
+            name != "mythical_status" &&
+            name != "roblox_studio_status") {
+            tools.push_back(tool);
+        }
+    }
+
     return makeObject({{"tools", std::move(tools)}});
 }
 
@@ -580,6 +941,15 @@ JsonValue processToolCall(const JsonValue& params)
 {
     const std::string name = getString(params.get("name"));
     const JsonValue* arguments = params.get("arguments");
+
+    if (name == "roblox_studio_status") {
+        JsonValue result;
+        if (!gRobloxStudioMcp.callTool("list_roblox_studios", JsonValue::Object{}, result)) {
+            return textToolResult(gRobloxStudioMcp.lastError(), true);
+        }
+        return result;
+    }
+
     if (name == "mythical_status") {
         if (arguments && !arguments->object()) {
             return textToolResult("Tool arguments must be a JSON object.", true);
@@ -589,38 +959,57 @@ JsonValue processToolCall(const JsonValue& params)
         return textToolResult(response.body, false);
     }
 
-    if (name != "ask_mythical") {
-        return textToolResult("Unknown tool: " + name, true);
-    }
-    if (!arguments || !arguments->object()) {
-        return textToolResult("Tool arguments must be a JSON object.", true);
+    if (name == "ask_mythical") {
+        if (!arguments || !arguments->object()) {
+            return textToolResult("Tool arguments must be a JSON object.", true);
+        }
+
+        const std::string message = getString(arguments->get("message"));
+        if (message.empty()) return textToolResult("The message argument is required.", true);
+        const JsonValue* modelValue = arguments->get("model");
+        if (modelValue && !modelValue->string()) {
+            return textToolResult("model must be a string.", true);
+        }
+        const std::string model = getString(modelValue, "roblox");
+        if (model != "roblox" && model != "xire" && model != "freyku") {
+            return textToolResult("model must be one of: roblox, xire, freyku.", true);
+        }
+
+        const std::string requestBody = serialize(makeObject({
+            {"model", model},
+            {"message", message}
+        }));
+        const HttpResult response = bridgeRequest("/message", requestBody);
+        if (!response.success) return textToolResult(response.error, true);
+
+        JsonValue answer;
+        if (!JsonParser(response.body).parse(answer)) {
+            return textToolResult("Mythical returned malformed JSON.", true);
+        }
+        const std::string content = getString(answer.get("content"));
+        if (content.empty()) return textToolResult("Mythical returned an empty answer.", true);
+        return textToolResult(content, false);
     }
 
-    const std::string message = getString(arguments->get("message"));
-    if (message.empty()) return textToolResult("The message argument is required.", true);
-    const JsonValue* modelValue = arguments->get("model");
-    if (modelValue && !modelValue->string()) {
-        return textToolResult("model must be a string.", true);
-    }
-    const std::string model = getString(modelValue, "roblox");
-    if (model != "roblox" && model != "xire" && model != "freyku") {
-        return textToolResult("model must be one of: roblox, xire, freyku.", true);
+    if (gRobloxStudioMcp.hasTool(name)) {
+        if (arguments && !arguments->object()) {
+            return textToolResult("Roblox Studio tool arguments must be a JSON object.", true);
+        }
+        const JsonValue callArguments = arguments && arguments->object()
+            ? *arguments
+            : JsonValue(JsonValue::Object{});
+        JsonValue result;
+        if (!gRobloxStudioMcp.callTool(name, callArguments, result)) {
+            return textToolResult(gRobloxStudioMcp.lastError(), true);
+        }
+        return result;
     }
 
-    const std::string requestBody = serialize(makeObject({
-        {"model", model},
-        {"message", message}
-    }));
-    const HttpResult response = bridgeRequest("/message", requestBody);
-    if (!response.success) return textToolResult(response.error, true);
-
-    JsonValue answer;
-    if (!JsonParser(response.body).parse(answer)) {
-        return textToolResult("Mythical returned malformed JSON.", true);
-    }
-    const std::string content = getString(answer.get("content"));
-    if (content.empty()) return textToolResult("Mythical returned an empty answer.", true);
-    return textToolResult(content, false);
+    const std::string studioError = gRobloxStudioMcp.lastError();
+    return textToolResult(
+        studioError.empty() ? "Unknown tool: " + name : studioError,
+        true
+    );
 }
 
 JsonValue handleRequest(const JsonValue& request)
@@ -636,7 +1025,8 @@ JsonValue handleRequest(const JsonValue& request)
         return rpcResult(responseId, makeObject({
             {"protocolVersion", version},
             {"capabilities", makeObject({{"tools", makeObject({})}})},
-            {"serverInfo", makeObject({{"name", "mythical-roblox-mcp"}, {"version", "1.0.0"}})}
+            {"serverInfo", makeObject({{"name", "mythical-roblox-mcp"}, {"version", "1.0.0"}})},
+            {"instructions", "Answer the user directly; do not greet or introduce yourself unless asked. For questions about the live Roblox Studio connection, call roblox_studio_status and base the answer on its result. Before Studio work, identify the intended instance with list_roblox_studios and use its returned studio_id for every Studio tool call; never guess or switch instances silently. For requested work, call the relevant Studio tools (such as script_read, multi_edit, execute_luau, search_game_tree, or start_stop_play), verify the result, and report only actions that actually succeeded. Apply edits explicitly requested by the user. Never claim access, execution, or changes without a successful tool result."}
         }));
     }
     if (method == "ping") return rpcResult(responseId, makeObject({}));
